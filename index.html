@@ -96,6 +96,15 @@ html.red body::after{content:"";position:fixed;inset:0;background:#f00;mix-blend
 html.red .paper{filter:invert(1) hue-rotate(180deg)}
 html.red #gen svg{filter:invert(1)}
 #red[aria-pressed="true"]{outline:2px solid #ff3b30}
+.nnh{font:600 22px "Barlow Condensed";margin:26px 0 6px}
+#nights{display:grid;gap:10px}
+.nn{background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.nn .nt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline}
+.nn .nt b{font:600 19px "Barlow Condensed"}.nn .nt span{font:600 19px "Barlow Condensed"}
+.nn .ok{color:var(--good)}.nn .mid{color:#ffd27a}.nn .bad{color:var(--acc)}.nn .na{color:var(--mute)}
+.nn .st{display:flex;align-items:center;gap:6px;margin:8px 0 6px;font-size:12px;color:var(--mute)}
+.nn .cells{flex:1;display:flex;gap:2px}.nn .cells i{flex:1;height:18px;border-radius:2px;background:#1a2a39}
+.nn .ni{font-size:13px;color:var(--mute)}.nn .ni b{color:var(--ink);font-weight:600}
 #gen{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}
 #gen div{background:var(--pan);display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:10px;padding:8px 12px;align-items:center}
 #gen svg{grid-row:span 3;width:44px;height:38px;background:var(--paper);border-radius:4px}
@@ -168,6 +177,9 @@ footer{padding:24px 0 40px;color:var(--mute);font-size:14px}footer a{color:var(-
     </div>
     <div class="scroll"><table id="nt"></table></div>
     <p class="sub" style="margin-top:12px">Klarheit: aus tiefer, mittlerer und hoher Bedeckung (zufällige Überlappung, hohe Wolken schwächer gewichtet), abgewertet bei Niederschlag, Sicht unter 10 km oder Feuchte über 95 %. Deep-Sky: Klarheit zusätzlich mit Dämmerung und Mondlicht verrechnet. Jet (250 hPa) ist ein grober Hinweis auf das Seeing: Über 100 kn ist es meist unruhig.</p>
+    <h3 class="nnh">Die nächsten Nächte</h3>
+    <p class="sub">Je Nacht von Sonnenunter- bis -aufgang. Die Kästchen zeigen die Klarheit je Stunde (je grüner, desto klarer), violett unterstrichen sind Dämmerungsstunden. Ab der dritten Nacht ist die Modellprognose deutlich unsicherer.</p>
+    <div id="nights"></div>
   </section>
 
   <section>
@@ -398,7 +410,7 @@ function station(r,dp){
 
 /* ---------- Daten ---------- */
 async function fetchJSON(url){const r=await fetch(url);const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.reason||('HTTP '+r.status));return j}
-function apiURL(){return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:loc.lat,longitude:loc.lon,hourly:ALL.join(','),models:model,timezone:'auto',timeformat:'unixtime',wind_speed_unit:'kn',past_hours:6,forecast_hours:48})}
+function apiURL(){return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:loc.lat,longitude:loc.lon,hourly:ALL.join(','),models:model,timezone:'auto',timeformat:'unixtime',wind_speed_unit:'kn',past_hours:6,forecast_hours:132})}
 function demoData(){
   const t0=Math.floor(Date.now()/36e5)*3600-6*3600,n=54,h={time:[]};ALL.forEach(v=>h[v]=[]);
   for(let i=0;i<n;i++){
@@ -455,7 +467,7 @@ function render(j,demo){
   $('gen').innerHTML=[['H','Hohe Wolken (C<sub>H</sub>)',G.H,ly.H],['M','Mittelhohe Wolken (C<sub>M</sub>)',G.M,ly.M],['L','Tiefe Wolken (C<sub>L</sub>)',G.L,ly.L]].map(([f,lab,c,v])=>`<div><svg viewBox="-13 -11 26 22" aria-hidden="true">${gSym(f,c,0,0)}</svg><span>${lab}</span><b>${c?`C<sub>${f}</sub>${c} · ${esc(gName(f,c))}`:'keine'}</b><i>${okta(v)??'–'}/8${f==='L'&&G.topP&&[2,3,9].includes(c)?` · Obergrenze ca. ${G.topP} hPa${num(G.topT)?' ('+nf(G.topT)+' °C)':''}`:''}</i></div>`).join('')
     +(G.has?'':'<p>Dieses Modell liefert kein Höhenprofil, die Diagnose ist daher grober.</p>');
   $('vals').innerHTML=V.map(([a,b,c])=>`<div class="v"><span>${esc(a)}</span><b>${esc(b)}</b>${c?`<i>${esc(c)}</i>`:''}</div>`).join('');
-  renderClouds(R,i);renderSkew(R,i);renderCards(R,i);renderNight(R,now);
+  renderClouds(R,i);renderSkew(R,i);renderCards(R,i);renderNight(R,now);renderNights(R,now);
   $('legsm').innerHTML=station({temperature_2m:4,dew_point_2m:2,pressure_msl:1015.2,cloud_cover:75,cloud_cover_low:62,cloud_cover_mid:30,cloud_cover_high:50,weather_code:61,visibility:8000,wind_speed_10m:25,wind_direction_10m:240,g:{L:5,M:3,H:1}},1.3);
 }
 const cellBg=v=>num(v)?`background:rgba(214,232,247,${(0.08+0.92*v/100).toFixed(2)});color:${v>45?'#06131e':'#c9d6e2'}`:'background:#1a2a39';
@@ -591,6 +603,35 @@ function renderSkew(R,i){
     +`<br><small>Bodenteilchen aus 2 m. Lifted Index unter 0: labil. K-Index über 30: Gewitter möglich. Werte aus dem Modell, keine Radiosonde.</small>`;
 }
 $('skr').addEventListener('input',e=>{skOff=+e.target.value;if(last)renderSkew(last.R,last.i)});
+/* Mehrere Nächte */
+function nightStats(R,N){
+  const end=N.rise||new Date(+N.set+24*36e5);
+  const rows=R.filter(r=>r.t>=+N.set-30*6e4&&r.t<=+end).map(r=>{const sa=sunAlt(+r.t),ma=moonAlt(+r.t),il=moonIllum(+r.t).frac,cl=clarity(r);
+    const sunF=sa<=-18?1:sa>=-6?0.1:0.1+0.9*(-6-sa)/12,moonF=ma>0?1-0.7*il*Math.min(1,0.3+ma/40):1;return{r,sa,cl,deep:Math.round(cl*sunF*moonF)}});
+  let dark=rows.filter(x=>x.sa<-12);if(!dark.length)dark=rows.filter(x=>x.sa<-6);
+  let best=null;for(let k=0;k<dark.length;k++){const w=dark.slice(k,k+2),a=w.reduce((s,x)=>s+x.cl,0)/w.length;if(!best||a>best.a)best={a,from:w[0].r.t,to:new Date(+w[w.length-1].r.t+36e5)}}
+  const avg=f=>dark.length?Math.round(dark.reduce((s,x)=>s+f(x),0)/dark.length):null;
+  const full=R.length&&+R[R.length-1].t>=+end-36e5;
+  return{rows,dark,best,cl:avg(x=>x.cl),deep:avg(x=>x.deep),full,end};
+}
+function renderNights(R,now){
+  const out=[];let N=nightOf(now);
+  for(let k=0;k<5&&N;k++){
+    const st=nightStats(R,N);if(!st.rows.length)break;
+    const day=d=>fmt(d,{weekday:'short',day:'2-digit',month:'2-digit'});
+    const a=st.best?Math.round(st.best.a):null,cls=a===null?'na':a>=70?'ok':a>=40?'mid':'bad';
+    const word=a===null?'Keine dunkle Phase':a>=70&&st.cl<40?'Kurzes klares Fenster':a>=70?'Gute Chancen':a>=40?'Lückenhaft':'Kaum Chancen';
+    const il=moonIllum(+(N.ast.dusk||N.set)+3*36e5);
+    const moon=`Mond ${Math.round(il.frac*100)} %${N.mrise?', auf '+hm(N.mrise):''}${N.mset?', unter '+hm(N.mset):''}`;
+    const cells=st.rows.map(x=>`<i title="${hm(x.r.t)} Uhr: Klarheit ${x.cl} %" style="background:rgba(143,214,180,${(0.08+0.92*x.cl/100).toFixed(2)})${x.sa>-12?';box-shadow:inset 0 -3px 0 #8a6fc4':''}"></i>`).join('');
+    out.push(`<div class="nn"><div class="nt"><b>${k===0&&+N.set<now?'Diese Nacht':day(N.set)+' → '+day(st.end)}</b><span class="${cls}">${word}</span></div>
+      <div class="st"><span>${HR(N.set)}</span><div class="cells">${cells}</div><span>${HR(st.end)}</span></div>
+      <div class="ni">${N.polar?'Polarnacht, 24 h ab '+hm(N.set)+' · ':''}${a!==null?`Klarheit Ø <b>${st.cl} %</b> · beste Phase <b>${hm(st.best.from)}–${hm(st.best.to)}</b> (${a} %) · Deep-Sky Ø ${st.deep} · `:''}${moon}${st.full?'':' · <b>Daten reichen nur bis '+hm(R[R.length-1].t)+' Uhr</b>'}</div></div>`);
+    if(!st.full)break;
+    N=nightOf(+N.set+(N.polar?24:18)*36e5);
+  }
+  $('nights').innerHTML=out.join('')||'<p class="sub">Keine Nacht im Vorhersagezeitraum.</p>';
+}
 const gl=r=>['L','M','H'].map(f=>gAbbr(f,r.g[f])).filter(Boolean).join(' · ')||'keine';
 function renderCards(R,i){
   const dpAt=k=>k>=3&&num(R[k].pressure_msl)&&num(R[k-3].pressure_msl)?R[k].pressure_msl-R[k-3].pressure_msl:null;
