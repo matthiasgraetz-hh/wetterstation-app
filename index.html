@@ -409,7 +409,7 @@ function station(r,dp){
 }
 
 /* ---------- Daten ---------- */
-async function fetchJSON(url){const r=await fetch(url);const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.reason||('HTTP '+r.status));return j}
+async function fetchJSON(url){const r=await fetch(url);const j=await r.json().catch(()=>({}));if(!r.ok||j.error){const e=new Error(j.reason||('HTTP '+r.status));e.api=!!j.reason;throw e}return j}
 function apiURL(){return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:loc.lat,longitude:loc.lon,hourly:ALL.join(','),models:model,timezone:'auto',timeformat:'unixtime',wind_speed_unit:'kn',past_hours:6,forecast_hours:132})}
 function demoData(){
   const t0=Math.floor(Date.now()/36e5)*3600-6*3600,n=54,h={time:[]};ALL.forEach(v=>h[v]=[]);
@@ -434,7 +434,8 @@ let last=null;
 async function load(){
   $('stand').textContent='Lade Daten …';
   try{const j=await fetchJSON(apiURL());render(j,false);setMsg('')}
-  catch(e){render(demoData(),true);setMsg('Live-Daten nicht erreichbar ('+e.message+'). Angezeigt werden Demo-Daten. Öffne die Seite als lokale Datei oder von einem Webserver, damit sie Open-Meteo erreicht.',true)}
+  catch(e){render(demoData(),true);setMsg(/limit/i.test(e.message)?'Open-Meteo hat das Tageslimit für diese Internetverbindung erreicht. Angezeigt werden Demo-Daten. Morgen geht es wieder, über ein anderes Netz (z. B. Mobilfunk statt WLAN) oft sofort.'
+    :'Live-Daten nicht erreichbar ('+e.message+'). Angezeigt werden Demo-Daten.'+(e.api?'':' Ohne Internetverbindung oder in der Claude-Vorschau kann die Seite Open-Meteo nicht erreichen.'),true)}
 }
 function setMsg(s,w){$('msg').textContent=s;$('msg').className=w?'warn':''}
 
@@ -450,7 +451,8 @@ function render(j,demo){
   $('place').textContent=loc.name;
   $('stand').textContent=`${nf(Math.abs(loc.lat),2)}° ${loc.lat<0?'S':'N'}, ${nf(Math.abs(loc.lon),2)}° ${loc.lon<0?'W':'O'}${num(j.elevation)?' · '+Math.round(j.elevation)+' m':''} · Modellstunde ${hm(cur.t)} · abgerufen ${hm(new Date())}${demo?' · DEMO':''}`;
   $('sm').innerHTML=station(cur,dp);
-  $('smcap').textContent=`Stationsmodell für ${hm(cur.t)} Uhr (${tz})`;
+  const myTz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return ''}})();
+  $('smcap').textContent=`Stationsmodell ${loc.name}, ${hm(cur.t)} Uhr`+(tz&&tz!==myTz?` Ortszeit (Zeitzone ${tz.replace(/_/g,' ')})`:'');
   $('wwtxt').textContent=(WW[cur.weather_code]??'Wetterzustand unbekannt')+(num(cur.weather_code)?` (ww ${cur.weather_code})`:'');
   const ly=layers(cur),base=lcl(cur),ws=cur.wind_speed_10m;
   const V=[
