@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wetterstation</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0c1722">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="claude:search" content="Persönliche Wetterstation mit Stationsmodell wie auf synoptischen Wetterkarten: Bedeckung in Achteln, Windfiedern, Druck und Drucktendenz, Wettersymbol (ww). Zeigt tiefe, mittlere und hohe Wolken als Zeit-Höhen-Diagramm, die nächsten drei Stunden und eine Astro-Prognose für die Nacht mit Dämmerung und Mond. Modelldaten von Open-Meteo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0c1722;--pan:#13222f;--line:#24384a;--ink:#e9eef3;--mute:#9fb2c4;--sky:#6fb3e0;--acc:#ff7a59;--good:#8fd6b4;--paper:#fbfbf6;--pink:#111}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:6px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:20px 0 14px;border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+.meta{color:var(--mute);font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
+input{flex:1 1 200px}button{cursor:pointer}button:hover{border-color:var(--sky)}
+button.pri{background:var(--sky);color:#06131e;border-color:var(--sky);font-weight:600}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#hits button{font-size:15px}
+#msg{margin-top:10px;font-size:14px;color:var(--mute)}#msg.warn{color:#ffd0c2}
+section{padding:28px 0;border-bottom:1px solid var(--line)}
+.sub{color:var(--mute);margin:0 0 14px;max-width:70ch}
+.hero{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.hero{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.paper{background:var(--paper);color:var(--pink);border-radius:6px;padding:10px;background-image:repeating-radial-gradient(circle at 78% 30%,transparent 0 46px,#d9e6f0 46px 47px)}
+.paper svg{display:block;width:100%;height:auto}
+.paper p{margin:2px 6px 4px;font-size:14px;color:#334}
+.ww{font-family:"Barlow Condensed";font-size:24px;margin:0 0 10px}
+.vals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));background:var(--pan);border:1px solid var(--line);border-radius:6px;overflow:hidden;align-content:start}
+.v{padding:10px 12px;box-shadow:0 0 0 .5px var(--line)}.v b{display:block;font:600 26px/1.1 "Barlow Condensed"}.v span{font-size:13px;color:var(--mute)}.v i{font-style:normal;font-size:13px;color:var(--mute);display:block}
+.scroll{overflow-x:auto}
+.cg{display:grid;gap:2px;font-size:13px;min-width:max-content}
+.cg div{padding:4px 0;text-align:center;border-radius:3px}
+.cg .lab{text-align:left;padding-right:10px;color:var(--mute);position:sticky;left:0;background:var(--bg);z-index:1}
+.cg .now{outline:2px solid var(--acc)}
+.cg .cl{font-weight:600}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.card .paper{border-radius:0}
+.card div.t{padding:10px 12px;font-size:14px;color:var(--mute)}.card div.t b{color:var(--ink);font:600 22px "Barlow Condensed";display:block}
+.verdict{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-bottom:18px}
+@media(min-width:860px){.verdict{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.big{font:600 clamp(28px,4vw,42px)/1.05 "Barlow Condensed";margin:0 0 6px}
+.big.ok{color:var(--good)}.big.mid{color:#ffd27a}.big.bad{color:var(--acc)}
+.tw{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.tw div{background:var(--pan);padding:8px 10px;font-size:13px;color:var(--mute)}.tw b{display:block;color:var(--ink);font:600 20px "Barlow Condensed"}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--mute);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr.dark td:first-child{color:var(--good)}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--sky);vertical-align:middle}
+.lmh{display:flex;gap:3px}.lmh span{width:28px;height:18px;border-radius:2px;font-size:12px;line-height:18px;text-align:center}
+.score{display:flex;align-items:center;gap:6px}.score .bar{width:60px;background:var(--line);position:relative;overflow:hidden}.score .bar i{position:absolute;inset:0 auto 0 0;background:var(--good)}
+.leg{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.leg{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}}
+.leg ul{margin:0;padding-left:18px;color:var(--mute)}.leg li{margin-bottom:4px}.leg li b{color:var(--ink);font-weight:600}
+#gen{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}
+#gen div{background:var(--pan);display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:10px;padding:8px 12px;align-items:center}
+#gen svg{grid-row:span 3;width:44px;height:38px;background:var(--paper);border-radius:4px}
+#gen span{font-size:13px;color:var(--mute)}#gen b{font:600 20px/1.15 "Barlow Condensed"}#gen i{font-style:normal;font-size:13px;color:var(--mute)}
+#gen p{margin:0;padding:8px 12px;background:var(--pan);font-size:13px;color:var(--mute)}
+.cg .gn{font-size:12px;color:var(--ink);white-space:nowrap}
+footer{padding:24px 0 40px;color:var(--mute);font-size:14px}footer a{color:var(--sky)}
+@media(prefers-reduced-motion:no-preference){.fade{animation:f .4s ease}@keyframes f{from{opacity:0}}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <h1>Wetterstation <span id="place" style="color:var(--sky)"></span></h1>
+    <div class="meta" id="stand">Lade Daten …</div>
+  </div>
+  <form class="ctl" id="sf">
+    <input id="q" type="search" placeholder="Ort suchen, z. B. Wendelstein" aria-label="Ort suchen">
+    <button type="submit">Suchen</button>
+    <button type="button" id="geo">Mein Standort</button>
+    <select id="model" aria-label="Wettermodell"></select>
+    <button type="button" class="pri" id="reload">Aktualisieren</button>
+  </form>
+  <div id="hits"></div>
+  <div id="msg" role="status"></div>
+</div></header>
+
+<main class="wrap">
+  <section>
+    <div class="hero">
+      <div class="paper"><svg id="sm" viewBox="40 26 200 164" role="img" aria-label="Stationsmodell"></svg><p id="smcap"></p></div>
+      <div><p class="ww" id="wwtxt"></p><div class="gen" id="gen"></div><div class="vals" id="vals"></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Wolkenschichtung</h2>
+    <p class="sub">Bedeckungsgrad je Stockwerk in Prozent, 3 h zurück bis 21 h voraus. Tief: bis ca. 2 km, mittel: ca. 2–6 km, hoch: oberhalb ca. 6 km (Modelldefinition). Die Zeile „Sonne“ zeigt Tag, Dämmerung und astronomische Nacht.</p>
+    <div class="scroll"><div class="cg" id="cg"></div></div>
+  </section>
+
+  <section>
+    <h2>Vertikalschnitt und Wolkengattungen</h2>
+    <p class="sub">Bedeckung auf den Druckflächen des Modells, darunter die diagnostizierten Gattungen je Stockwerk. Hellblaue Unterkante: Wolke kälter als −20 °C, also überwiegend vereist. Die Gattungen sind eine Regel-Diagnose aus Bedeckung, Schichtung, CAPE und Niederschlag, keine Beobachtung.</p>
+    <div class="scroll"><div class="cg" id="vs"></div></div>
+    <p class="sub" id="vsnote" hidden style="margin-top:10px">Dieses Modell liefert kein Höhenprofil. Für den Vertikalschnitt DWD ICON, ECMWF oder GFS wählen.</p>
+  </section>
+
+  <section>
+    <h2>Die nächsten drei Stunden</h2>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section>
+    <h2 id="nh">Heute Nacht: Sterne beobachten?</h2>
+    <div class="verdict">
+      <div><p class="big" id="vbig"></p><p class="sub" id="vtxt" style="margin:0"></p></div>
+      <div class="tw" id="tw"></div>
+    </div>
+    <div class="scroll"><table id="nt"></table></div>
+    <p class="sub" style="margin-top:12px">Klarheit: aus tiefer, mittlerer und hoher Bedeckung (zufällige Überlappung, hohe Wolken schwächer gewichtet), abgewertet bei Niederschlag, Sicht unter 10 km oder Feuchte über 95 %. Deep-Sky: Klarheit zusätzlich mit Dämmerung und Mondlicht verrechnet. Jet (250 hPa) ist ein grober Hinweis auf das Seeing: Über 100 kn ist es meist unruhig.</p>
+  </section>
+
+  <section>
+    <h2>Lesehilfe Stationsmodell</h2>
+    <div class="leg">
+      <div class="paper"><svg id="legsm" viewBox="40 26 200 164" aria-hidden="true"></svg></div>
+      <ul>
+        <li><b>Kreis:</b> Gesamtbedeckung N in Achteln (0–8, ⊗ = Himmel nicht erkennbar).</li>
+        <li><b>Windfahne:</b> zeigt, woher der Wind kommt. Halbe Fieder 5 kn, ganze Fieder 10 kn, Wimpel 50 kn. Doppelkreis = Windstille.</li>
+        <li><b>Links oben/unten:</b> Temperatur und Taupunkt in °C. Links außen: Sicht in km.</li>
+        <li><b>Links vom Kreis:</b> Wettersymbol ww (grün Niederschlag, gelb Nebel, rot Gewitter).</li>
+        <li><b>Rechts oben:</b> Luftdruck auf Meeresniveau, letzte drei Stellen in Zehntel-hPa (152 = 1015,2 hPa). Darunter: 3-stündige Drucktendenz in Zehntel-hPa mit Tendenzzeichen.</li>
+        <li><b>Über und unter dem Kreis:</b> Wolkengattungen C<sub>H</sub> (oben), C<sub>M</sub> (direkt über dem Kreis) und C<sub>L</sub> (unter dem Kreis). Rechts neben C<sub>L</sub>: Bedeckung der tiefen Wolken in Achteln und ihre geschätzte Untergrenze.</li>
+        <li><b>Hinweis:</b> Modelle liefern keine Wolkengattungen. Sie werden hier aus dem Höhenprofil diagnostiziert: Obergrenze und Temperatur der Wolke, Schichtung zwischen 700 und 500 hPa, CAPE, Niederschlagsart und Tendenz der hohen Bewölkung. Die Symbole sind die WMO-Zeichen aus dem Satz „World Weather Symbols“. Unterarten wie lenticularis oder Föhnwolken erkennt die Diagnose nicht. Die Wolkenbasis ist ein Schätzwert: 125 m × (T − Td).</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  Modelldaten: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), Modell je nach Auswahl. Wolkensymbole: <a href="https://github.com/OGCMetOceanDWG/WorldWeatherSymbols">OGC MetOcean DWG World Weather Symbols</a> (CC BY 4.0), aus der Schriftart von <a href="https://github.com/Unidata/MetPy">MetPy</a> in SVG-Pfade umgewandelt. Sonne und Mond werden im Browser berechnet (Genauigkeit wenige Minuten). Alle Werte sind Modellprognosen, keine Messungen.
+</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const VARS=['temperature_2m','relative_humidity_2m','dew_point_2m','pressure_msl','cloud_cover','cloud_cover_low','cloud_cover_mid','cloud_cover_high','visibility','weather_code','precipitation','precipitation_probability','wind_speed_10m','wind_direction_10m','wind_gusts_10m','cape','freezing_level_height','wind_speed_250hPa'];
+const LV=[1000,925,850,700,600,500,400,300,250,200];
+const LVARS=LV.flatMap(p=>[`cloud_cover_${p}hPa`,`temperature_${p}hPa`,`geopotential_height_${p}hPa`]);
+const ALL=[...VARS,...LVARS];
+let elev=0;
+const MODELS=[['best_match','Modell: Auto'],['icon_seamless','Modell: DWD ICON'],['ecmwf_ifs025','Modell: ECMWF IFS'],['gfs_seamless','Modell: NOAA GFS'],['meteofrance_seamless','Modell: Météo-France']];
+const store={get(k,d){try{const v=localStorage.getItem('ws.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('ws.'+k,JSON.stringify(v))}catch(e){}}};
+let loc=store.get('loc',{name:'Berlin',lat:52.52,lon:13.41});
+let model=store.get('model','best_match');
+let tz='Europe/Berlin';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>typeof v==='number'&&isFinite(v);
+const nf=(v,d=0)=>{if(!num(v))return '–';let x=+v.toFixed(d);if(x===0)x=0;return x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:false})};
+function fmt(d,o){try{return new Intl.DateTimeFormat('de-DE',{...o,timeZone:tz}).format(d)}catch(e){return new Intl.DateTimeFormat('de-DE',o).format(d)}}
+const hm=d=>d?fmt(d,{hour:'2-digit',minute:'2-digit'}):'–';
+const HR=d=>hm(d).slice(0,2);
+
+/* ---------- Meteorologische Hilfen ---------- */
+const WW={0:'Wolkenlos',1:'Überwiegend heiter',2:'Wechselnd bewölkt',3:'Bedeckt',45:'Nebel',48:'Nebel mit Reifansatz',51:'Leichter Sprühregen',53:'Mäßiger Sprühregen',55:'Starker Sprühregen',56:'Leichter gefrierender Sprühregen',57:'Starker gefrierender Sprühregen',61:'Leichter Regen',63:'Mäßiger Regen',65:'Starker Regen',66:'Leichter gefrierender Regen',67:'Starker gefrierender Regen',71:'Leichter Schneefall',73:'Mäßiger Schneefall',75:'Starker Schneefall',77:'Schneegriesel',80:'Leichte Regenschauer',81:'Mäßige Regenschauer',82:'Heftige Regenschauer',85:'Leichte Schneeschauer',86:'Starke Schneeschauer',95:'Gewitter',96:'Gewitter mit leichtem Hagel',99:'Gewitter mit starkem Hagel'};
+const DIRS=['N','NNO','NO','ONO','O','OSO','SO','SSO','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const compass=d=>num(d)?DIRS[Math.round(((d%360)+360)%360/22.5)%16]:'–';
+const bft=kn=>num(kn)?[1,4,7,11,17,22,28,34,41,48,56,64].filter(x=>kn>=x).length:null;
+function okta(cc){if(!num(cc))return null;if(cc<=5)return 0;if(cc>=95)return 8;return Math.min(7,Math.max(1,Math.round(cc/12.5)))}
+const layers=r=>{const L=r.cloud_cover_low,M=r.cloud_cover_mid,H=r.cloud_cover_high;return(num(L)||num(M)||num(H))?{L:L??0,M:M??0,H:H??0}:{L:r.cloud_cover??0,M:0,H:0}};
+const lcl=r=>num(r.temperature_2m)&&num(r.dew_point_2m)?Math.max(0,125*(r.temperature_2m-r.dew_point_2m)):null;
+
+/* ---------- Sonne und Mond (nach den Formeln von suncalc / Meeus, vereinfacht) ---------- */
+const rad=Math.PI/180,ecl=rad*23.4397,sin=Math.sin,cos=Math.cos;
+const toDays=t=>t/86400000-0.5+2440588-2451545;
+const raOf=(l,b)=>Math.atan2(sin(l)*cos(ecl)-Math.tan(b)*sin(ecl),cos(l));
+const decOf=(l,b)=>Math.asin(sin(b)*cos(ecl)+cos(b)*sin(ecl)*sin(l));
+function sunC(d){const M=rad*(357.5291+0.98560028*d),C=rad*(1.9148*sin(M)+0.02*sin(2*M)+0.0003*sin(3*M)),L=M+C+rad*102.9372+Math.PI;return{ra:raOf(L,0),dec:decOf(L,0)}}
+function moonC(d){const L=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),F=rad*(93.272+13.22935*d),l=L+rad*6.289*sin(M),b=rad*5.128*sin(F);return{ra:raOf(l,b),dec:decOf(l,b),dist:385001-20905*cos(M)}}
+function altOf(t,c){const d=toDays(t),phi=rad*loc.lat,H=rad*(280.16+360.9856235*d)+rad*loc.lon-c.ra;return Math.asin(sin(phi)*sin(c.dec)+cos(phi)*cos(c.dec)*cos(H))/rad}
+const sunAlt=t=>altOf(+t,sunC(toDays(+t)));
+const moonAlt=t=>{const a=altOf(+t,moonC(toDays(+t)));return a-0.95*cos(a*rad)}; // topozentrisch (Parallaxe)
+function moonIllum(t){const d=toDays(+t),s=sunC(d),m=moonC(d),sd=149598000;const phi=Math.acos(sin(s.dec)*sin(m.dec)+cos(s.dec)*cos(m.dec)*cos(s.ra-m.ra));const inc=Math.atan2(sd*sin(phi),m.dist-sd*cos(phi));const ang=Math.atan2(cos(s.dec)*sin(s.ra-m.ra),sin(s.dec)*cos(m.dec)-cos(s.dec)*sin(m.dec)*cos(s.ra-m.ra));return{frac:(1+cos(inc))/2,phase:0.5+0.5*inc*(ang<0?-1:1)/Math.PI}}
+const PH=['Neumond','Zunehmende Sichel','Erstes Viertel','Zunehmender Mond','Vollmond','Abnehmender Mond','Letztes Viertel','Abnehmende Sichel'];
+function cross(fn,from,to,step,th){const out=[];let t0=from,a0=fn(t0);for(let t=from+step;t<=to;t+=step){const a=fn(t);if((a0-th)*(a-th)<0)out.push({t:new Date(t0+(th-a0)/(a-a0)*step),up:a>a0});t0=t;a0=a}return out}
+function nightOf(now){
+  const from=now-16*36e5,to=now+40*36e5,st=5*6e4;
+  const S=cross(sunAlt,from,to,st,-0.833);
+  const sets=S.filter(c=>!c.up),rises=S.filter(c=>c.up);
+  let set=null,rise=null;
+  for(const s of sets){const r=rises.find(x=>x.t>s.t);if(!r||r.t>now){set=s.t;rise=r?.t||null;break}}
+  let polar=false;
+  if(!set){if(sunAlt(now)<-0.833){polar=true;set=new Date(now);rise=rises.find(x=>x.t>now)?.t||null}else return null}
+  const a=+set,b=rise?+rise:polar?now+24*36e5:to;
+  const ev=th=>{const c=cross(sunAlt,a,b,st,th);return{dusk:c.find(x=>!x.up)?.t||null,dawn:[...c].reverse().find(x=>x.up)?.t||null}};
+  const mc=cross(moonAlt,a-36e5,b+36e5,st,-0.6);
+  return{polar,set,rise,civ:ev(-6),nau:ev(-12),ast:ev(-18),mrise:mc.find(x=>x.up)?.t||null,mset:mc.find(x=>!x.up)?.t||null};
+}
+
+/* ---------- Stationsmodell (SVG) ---------- */
+const C={rain:'#0a7d3b',fog:'#b58a00',ts:'#c41e1e',ink:'#111'};
+function pts(n){return{1:[[0,0]],2:[[-5,0],[5,0]],3:[[-5,4],[5,4],[0,-5]],4:[[0,-7],[-6,0],[6,0],[0,7]]}[n]||[]}
+const dot=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="2.7" fill="${c}"/>`;
+const comma=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="2.5" fill="${c}"/><path d="M${x+2.3} ${y+0.5} q0 4 -3.5 5.5" stroke="${c}" stroke-width="1.6" fill="none"/>`;
+const star=(x,y,c)=>`<path d="M${x-3.5} ${y}h7M${x-1.8} ${y-3}l3.6 6M${x+1.8} ${y-3}l-3.6 6" stroke="${c}" stroke-width="1.5"/>`;
+const tilde=(x,y,c)=>`<path d="M${x-5} ${y} q2.5 -4 5 0 t5 0" stroke="${c}" stroke-width="1.6" fill="none"/>`;
+const tri=(x,y,c,fill)=>`<path d="M${x-6} ${y-4}h12l-6 10z" stroke="${c}" stroke-width="1.6" fill="${fill||'none'}"/>`;
+function wwSym(code,x,y){
+  const g=(f,n,c,dx=0)=>pts(n).map(([a,b])=>f(x+a+dx,y+b,c)).join('');
+  const k=code;
+  if(k===45||k===48)return `<path d="M${x-9} ${y-5}h18M${x-9} ${y}h18M${x-9} ${y+5}h18${k===48?`M${x-11} ${y-7}v14M${x+11} ${y-7}v14`:''}" stroke="${C.fog}" stroke-width="1.8"/>`;
+  if(k===51||k===53||k===55)return g(comma,{51:2,53:3,55:4}[k],C.rain);
+  if(k===56||k===57)return tilde(x-9,y,C.rain)+g(comma,k===56?1:2,C.rain,5);
+  if(k===61||k===63||k===65)return g(dot,{61:2,63:3,65:4}[k],C.rain);
+  if(k===66||k===67)return tilde(x-9,y,C.rain)+g(dot,k===66?1:2,C.rain,5);
+  if(k===71||k===73||k===75)return g(star,{71:2,73:3,75:4}[k],C.rain);
+  if(k===77)return `<path d="M${x-5} ${y+4}h10l-5 -9z" stroke="${C.rain}" stroke-width="1.6" fill="none"/><path d="M${x-8} ${y}h16" stroke="${C.rain}" stroke-width="1.4"/>`;
+  if(k>=80&&k<=82){const n=k-79;return tri(x,y+4,C.rain)+Array.from({length:n},(_,i)=>dot(x,y-5-i*6,C.rain)).join('')}
+  if(k===85||k===86)return tri(x,y+4,C.rain)+Array.from({length:k-84},(_,i)=>star(x,y-6-i*7,C.rain)).join('');
+  if(k>=95){const hail=k>95?tri(x+12,y-12,C.ts,k===99?C.ts:'none'):'';return `<path d="M${x-8} ${y+9}V${y-8}H${x+6}l-5 7 7 5" stroke="${C.ts}" stroke-width="2" fill="none"/><path d="M${x+8} ${y+12}l-5 -1 3 -3z" fill="${C.ts}"/>`+hail}
+  return '';
+}
+function cloudCircle(n,cx,cy,R){
+  let s=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#fff" stroke="${C.ink}" stroke-width="2"/>`;
+  const sec=f=>{if(f>=1)return `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${C.ink}"/>`;const a=-Math.PI/2+f*2*Math.PI;return `<path d="M${cx} ${cy}V${cy-R}A${R} ${R} 0 ${f>0.5?1:0} 1 ${cx+R*cos(a)} ${cy+R*sin(a)}Z" fill="${C.ink}"/>`};
+  const vl=`<path d="M${cx} ${cy-R}V${cy+R}" stroke="${C.ink}" stroke-width="2"/>`;
+  if(n===null)return s+`<text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="14">?</text>`;
+  if(n===1)s+=vl;
+  if(n===2)s+=sec(.25);
+  if(n===3)s+=sec(.25)+vl;
+  if(n===4)s+=sec(.5);
+  if(n===5)s+=sec(.5)+`<path d="M${cx-R} ${cy}H${cx}" stroke="${C.ink}" stroke-width="2"/>`;
+  if(n===6)s+=sec(.75);
+  if(n===7)s+=sec(1)+`<rect x="${cx-2.2}" y="${cy-R+1}" width="4.4" height="${2*R-2}" fill="#fff"/>`;
+  if(n===8)s+=sec(1);
+  if(n===9)s+=`<path d="M${cx-R*.7} ${cy-R*.7}L${cx+R*.7} ${cy+R*.7}M${cx+R*.7} ${cy-R*.7}L${cx-R*.7} ${cy+R*.7}" stroke="${C.ink}" stroke-width="2"/>`;
+  return s;
+}
+function barb(dir,kn,cx,cy,R){
+  if(!num(kn))return '';
+  if(kn<1)return `<circle cx="${cx}" cy="${cy}" r="${R+5}" fill="none" stroke="${C.ink}" stroke-width="1.6"/>`;
+  const L=52,y0=cy-R,y1=cy-R-L;let v=Math.round(kn/5)*5,y=y1,f='';
+  if(v===0)v=5;
+  while(v>=50){f+=`<path d="M${cx} ${y}L${cx+16} ${y-4}L${cx} ${y+8}Z" fill="${C.ink}"/>`;y+=11;v-=50}
+  if(v<50&&y!==y1)y+=1;
+  while(v>=10){f+=`<path d="M${cx} ${y}L${cx+17} ${y-6}" stroke="${C.ink}" stroke-width="1.8"/>`;y+=7;v-=10}
+  if(v>=5){if(y===y1)y+=7;f+=`<path d="M${cx} ${y}L${cx+9} ${y-3}" stroke="${C.ink}" stroke-width="1.8"/>`}
+  const mir=loc.lat<0?` transform="translate(${2*cx} 0) scale(-1 1)"`:'';
+  return `<g transform="rotate(${num(dir)?dir:0} ${cx} ${cy})"><path d="M${cx} ${y0}V${y1}" stroke="${C.ink}" stroke-width="1.8"/><g${mir}>${f}</g></g>`;
+}
+function tendSym(dp,x,y){if(!num(dp))return '';const s=dp>0.15?`M${x} ${y+5}L${x+9} ${y-5}`:dp<-0.15?`M${x} ${y-5}L${x+9} ${y+5}`:`M${x} ${y}h10`;return `<path d="${s}" stroke="${C.ink}" stroke-width="1.8"/>`}
+/* ---------- Wolkengattungen: Diagnose aus dem Modellprofil ---------- */
+const GN={
+ L:{1:['Cu','Cumulus humilis/fractus'],2:['Cu con','Cumulus mediocris/congestus'],3:['Cb cal','Cumulonimbus calvus'],5:['Sc','Stratocumulus'],6:['St','Stratus'],7:['Fra','Fractus (Schlechtwetter)'],8:['Cu+Sc','Cumulus und Stratocumulus'],9:['Cb cap','Cumulonimbus capillatus']},
+ M:{1:['As tr','Altostratus translucidus'],2:['As op/Ns','Altostratus opacus oder Nimbostratus'],3:['Ac tr','Altocumulus translucidus'],5:['Ac','Altocumulus, aufziehend'],6:['Ac cug','Altocumulus cumulogenitus'],7:['Ac','Altocumulus mehrschichtig'],8:['Ac cas','Altocumulus castellanus/floccus']},
+ H:{1:['Ci','Cirrus fibratus/uncinus'],2:['Ci spi','Cirrus spissatus'],3:['Ci cbg','Cirrus spissatus cumulonimbogenitus'],4:['Ci','Cirrus, aufziehend'],5:['Ci/Cs','Cirrus/Cirrostratus, aufziehend, unter 45°'],6:['Cs','Cirrostratus, aufziehend, über 45°'],7:['Cs','Cirrostratus, ganzer Himmel'],8:['Cs','Cirrostratus, nicht aufziehend']}
+};
+function profile(r){return LV.map(p=>({p,cc:r[`cloud_cover_${p}hPa`],t:r[`temperature_${p}hPa`],z:r[`geopotential_height_${p}hPa`]})).filter(l=>num(l.cc)&&(!num(l.z)||l.z>elev+30))}
+function diag(R,k){
+  const r=R[k],ly=layers(r),P=profile(r),cl=l=>l.cc>=30,has=P.length>=5;
+  const cape=r.cape??0,wc=r.weather_code??0;
+  const ts=wc>=95,shower=wc>=80&&wc<=86,cont=(wc>=51&&wc<=67)||(wc>=71&&wc<=77),fog=wc===45||wc===48;
+  let topP=null,topT=null,started=false;
+  for(const l of P){if(cl(l)){if(!started&&l.p<700)break;started=true;topP=l.p;topT=l.t}else if(started)break}
+  const g=p=>P.find(l=>l.p===p),a=g(700),b=g(500);
+  const lapse=a&&b&&num(a.t)&&num(b.t)&&num(a.z)&&num(b.z)&&b.z>a.z?(a.t-b.t)/(b.z-a.z)*1000:null;
+  const midLv=P.filter(l=>l.p<=700&&l.p>=500),midC=midLv.filter(cl);
+  let runs=0,prev=false;for(const l of midLv){if(cl(l)&&!prev)runs++;prev=cl(l)}
+  const hiLv=P.filter(l=>l.p<=300);
+  const tr=f=>(R[k+2]?layers(R[k+2])[f]:ly[f])-(R[k-2]?layers(R[k-2])[f]:ly[f]),hT=tr('H'),mT=tr('M');
+  let L=0,M=0,H=0;
+  if(ly.L>5){
+    if(ts||(cape>500&&topP!==null&&topP<=300&&num(topT)&&topT<-25))L=9;
+    else if((shower||cape>300)&&topP!==null&&topP<=400)L=3;
+    else if(cape>100&&topP!==null&&topP<=600)L=2;
+    else if(cont&&ly.M>=60)L=7;
+    else if(fog||(r.relative_humidity_2m>=97&&ly.L>=60)||(num(r.visibility)&&r.visibility<1000))L=6;
+    else if(cape>=50)L=ly.L<70?1:8;
+    else L=5;
+  }
+  if(ly.M>5){
+    if(cont&&(ly.M>=80||(topP!==null&&topP<=500)))M=2;
+    else if(L===2||L===3||L===9)M=6;
+    else if(num(lapse)&&lapse>=7&&midC.length&&ly.M<80)M=8;
+    else if(ly.M>=80)M=midC.length>=2?2:1;
+    else if(runs>=2)M=7;
+    else if(mT>15)M=5;
+    else M=3;
+  }
+  if(ly.H>5){
+    if(L===3||L===9)H=3;
+    else if(ly.H>=95)H=7;
+    else if(ly.H>=50)H=hT>10?(ly.H>=80?6:5):8;
+    else if(ly.H>=25&&hiLv.length>=3&&hiLv.every(cl))H=2;
+    else H=hT>10?4:1;
+  }
+  return{L,M,H,topP,topT,lapse,has};
+}
+const gAbbr=(f,c)=>GN[f][c]?.[0]||'';
+const gName=(f,c)=>c?(GN[f][c]?.[1]||'–'):'keine';
+const SYM={
+ H1:'M745 707Q745 707 745 707Q745 707 744 707Q737 707 732 702Q726 697 726 689Q726 681 732 676Q737 670 744 670Q745 670 745 670Q745 670 745 670Q819 670 870 621Q922 572 922 503Q922 433 870 384Q819 335 745 335H112Q112 335 112 335Q112 335 111 335Q104 335 98 330Q93 324 93 317Q93 309 98 304Q104 298 111 298Q112 298 112 298Q112 298 112 298H745Q789 298 828 314Q867 330 896 358Q925 386 942 423Q959 460 959 503Q959 545 942 582Q925 620 896 648Q867 675 828 691Q789 707 745 707Z',
+ H2:'M744 391Q744 383 750 378Q755 372 763 372Q763 372 763 372Q763 372 763 372Q831 372 876 412Q921 452 934 506Q948 560 927 616Q906 673 846 705Q844 706 842 707Q840 708 837 708Q830 708 824 702Q819 697 819 689Q819 684 822 680Q824 675 828 672Q877 646 893 602Q909 559 898 515Q887 472 852 441Q818 410 763 410Q763 410 763 410Q763 410 763 410Q755 410 750 404Q744 399 744 391Q744 391 744 391Q744 391 744 391ZM577 391Q577 383 582 378Q588 372 596 372Q596 372 596 372Q596 372 596 372Q669 372 714 416Q760 461 771 519Q781 576 753 634Q725 691 656 716Q655 716 653 716Q651 717 650 717Q642 717 636 712Q631 706 631 698Q631 692 634 688Q638 683 643 681Q700 660 721 616Q742 571 734 525Q726 479 691 444Q656 409 596 410Q596 410 596 410Q596 410 596 410Q588 410 582 404Q577 399 577 391Q577 391 577 391Q577 391 577 391ZM74 410Q74 410 74 410Q74 410 74 410Q66 410 61 404Q56 399 56 391Q56 383 61 378Q66 372 74 372Q74 372 74 372Q74 372 74 372H763Q763 372 764 372Q764 372 764 372Q771 372 776 378Q782 383 782 391Q782 399 776 404Q771 410 764 410Q764 410 764 410Q763 410 763 410H74Z',
+ H3:'M93 782Q93 782 93 782Q93 782 93 782Q85 782 80 776Q74 771 74 763Q74 756 80 750Q85 745 93 745Q93 745 93 745Q93 745 93 745H726Q760 745 794 732Q828 720 851 699Q877 676 890 648Q903 619 903 590Q903 559 890 530Q877 502 851 479Q851 479 851 479Q851 479 851 479Q851 479 851 479Q851 479 851 479Q826 457 802 446Q778 436 725 434Q696 432 666 422Q636 412 612 390Q588 367 574 330Q561 293 562 241Q562 241 562 241Q562 241 562 241Q562 234 568 228Q573 223 581 223Q589 223 594 228Q600 234 600 241Q600 242 600 242Q600 242 599 243Q598 289 609 318Q620 346 638 363Q655 380 678 388Q702 395 727 397Q783 399 816 413Q848 427 876 452Q878 453 879 454Q880 456 880 458Q908 481 924 516Q940 551 940 590Q940 628 924 664Q907 699 876 727Q875 728 874 729Q872 730 870 731Q845 754 806 768Q767 782 726 782H93Z',
+ H4:'M834 572Q834 572 834 572Q834 572 834 572Q831 572 828 572Q826 571 824 570L129 172Q124 169 122 165Q119 161 119 156Q119 148 124 142Q130 137 138 137Q141 137 143 138Q145 138 147 140L843 537Q847 540 850 544Q853 548 853 554Q853 561 848 566Q842 572 834 572ZM629 869Q632 864 636 862Q640 859 645 859Q648 859 650 860Q653 861 655 862Q715 895 782 878Q848 860 883 801Q918 743 902 677Q886 611 828 574Q824 572 822 568Q819 563 819 558Q819 551 824 546Q830 540 838 540Q840 540 843 540Q846 541 848 543Q883 565 906 598Q929 630 938 668Q947 706 942 746Q936 785 915 820Q894 856 862 880Q829 903 791 913Q753 923 713 919Q673 915 636 894Q632 892 630 888Q627 883 627 878Q627 875 628 873Q628 871 629 869Z',
+ H5:'M317 520Q317 520 317 520Q317 520 317 520Q314 520 311 520Q308 519 306 518L79 408Q74 406 71 402Q68 398 68 393Q68 386 74 381Q80 376 89 376H925Q926 376 926 376Q926 376 926 376Q934 376 940 381Q946 386 946 393Q946 400 940 405Q934 410 926 410Q926 410 926 410Q926 410 925 410H165L326 488Q331 490 334 494Q337 498 337 503Q337 510 331 515Q325 520 317 520ZM251 681Q251 674 256 668Q262 663 269 663Q270 663 270 663Q271 663 272 663Q306 668 326 651Q347 634 354 608Q360 583 350 558Q341 533 309 520Q304 518 300 514Q297 509 297 503Q297 495 302 490Q308 484 316 484Q318 484 320 484Q321 485 323 486Q367 504 383 542Q399 581 390 618Q380 654 347 680Q314 706 267 700Q260 699 256 694Q251 689 251 682Q251 682 251 682Q251 681 251 681Z',
+ H6:'M856 615Q855 615 855 615Q855 615 855 615Q853 615 850 614Q848 614 846 612L98 147Q94 145 92 140Q89 136 89 131Q89 123 94 118Q99 112 107 112H503Q503 112 503 112Q503 112 503 112Q511 112 516 118Q522 123 522 131Q522 139 516 144Q511 150 503 150Q503 150 503 150Q503 150 503 150H173L864 580Q868 582 870 586Q873 591 873 596Q873 604 868 610Q863 615 856 615ZM805 882Q790 883 775 881Q760 879 745 874Q740 872 736 867Q732 862 732 856Q732 849 738 844Q743 838 751 838Q753 838 754 838Q756 838 757 839Q803 855 846 835Q890 815 909 771Q927 726 910 682Q893 637 850 616Q845 613 842 608Q839 604 839 599Q839 591 844 586Q850 580 858 580Q860 580 862 580Q865 581 866 582Q923 610 945 668Q967 727 943 785Q925 828 887 854Q849 880 805 882Z',
+ H7:'M312 538Q312 538 312 538Q312 538 312 538Q309 538 307 537Q305 536 303 534L65 351Q61 348 59 344Q57 339 57 333Q57 324 62 318Q66 311 73 311H942Q949 311 954 318Q958 324 958 333Q958 338 956 343Q954 348 951 351L728 534Q726 536 724 537Q721 538 719 538Q712 538 708 532Q703 525 703 516Q703 510 705 506Q707 501 710 498L885 354H133L320 497Q323 500 326 505Q328 510 328 516Q328 525 324 531Q319 537 312 538ZM232 689Q232 682 238 677Q243 672 251 672Q251 672 252 672Q253 672 253 672Q283 676 304 662Q324 647 332 625Q341 602 336 578Q330 554 305 537Q302 534 300 530Q297 526 297 521Q297 514 302 508Q308 503 316 503Q319 503 322 504Q324 504 327 506Q362 531 371 568Q380 605 367 638Q354 671 322 692Q291 714 248 709Q241 708 236 702Q232 697 232 690Q232 690 232 690Q232 690 232 689ZM799 689Q798 682 793 677Q788 672 780 672Q779 672 778 672Q778 672 777 672Q748 675 728 661Q708 647 699 625Q691 604 696 580Q700 556 724 538Q727 535 730 532Q732 528 732 523Q732 515 726 510Q721 504 713 504Q710 504 707 505Q704 506 702 508Q668 533 660 570Q652 607 665 639Q678 672 709 693Q740 714 782 709Q789 708 794 702Q799 697 799 690Q799 690 799 690Q799 690 799 689Z',
+ H8:'M697 520Q697 520 698 520Q698 520 698 520Q701 520 704 520Q706 519 708 518L936 408Q941 406 944 402Q946 398 946 393Q946 386 940 381Q934 376 926 376H89Q89 376 89 376Q89 376 89 376Q80 376 74 381Q68 386 68 393Q68 400 74 405Q80 410 89 410Q89 410 89 410Q89 410 89 410H850L688 488Q684 490 681 494Q678 498 678 503Q678 510 684 515Q689 520 697 520ZM764 681Q763 674 758 668Q753 663 745 663Q744 663 744 663Q743 663 742 663Q708 668 688 651Q668 634 661 608Q654 583 664 558Q673 533 705 520Q711 518 714 514Q718 509 718 503Q718 495 712 490Q707 484 699 484Q697 484 695 484Q693 485 691 486Q647 504 631 542Q615 581 625 618Q634 654 667 680Q700 706 747 700Q754 699 759 694Q764 689 764 682Q764 682 764 682Q764 681 764 681Z',
+ H9:'M689 642Q689 642 689 642Q689 642 689 642Q686 642 684 641Q682 640 679 639L102 289Q98 286 96 282Q93 278 93 272Q93 265 98 259Q103 253 111 253Q114 253 116 254Q119 255 121 256L698 606Q702 609 704 614Q707 618 707 623Q707 631 702 636Q697 642 689 642ZM646 875Q639 875 632 874Q626 874 619 873Q612 872 608 868Q603 863 603 856Q603 849 609 844Q615 839 624 839Q625 839 626 840Q627 840 628 840Q664 847 696 826Q727 806 738 766Q749 726 732 689Q714 652 680 638Q675 635 672 631Q668 627 668 622Q668 615 674 610Q680 605 689 605Q691 605 694 606Q696 606 698 607Q748 628 770 676Q792 724 778 774Q766 818 729 846Q692 875 646 875ZM877 261Q877 261 877 261Q877 261 877 261Q877 269 872 274Q866 280 858 280Q850 280 845 274Q840 269 840 261Q840 261 840 261Q840 261 840 261Q840 192 791 144Q742 95 673 95Q604 95 556 144Q507 192 507 261Q507 261 507 261Q507 261 507 261Q507 269 502 274Q496 280 488 280Q480 280 475 274Q470 269 470 261Q470 261 470 261Q470 261 470 261Q470 219 486 182Q502 145 530 118Q557 90 594 74Q631 58 673 58Q715 58 752 74Q789 90 817 118Q845 145 861 182Q877 219 877 261ZM503 252Q502 260 497 265Q492 270 484 270Q477 270 472 264Q466 259 466 252Q464 183 414 136Q364 88 295 90Q225 92 178 142Q130 191 132 260Q132 260 132 260Q132 261 132 261Q132 269 126 274Q121 280 113 280Q106 280 100 274Q95 269 95 261Q95 261 95 261Q95 261 95 261Q94 219 109 182Q124 144 151 116Q178 87 215 70Q252 54 294 53Q336 52 374 67Q411 82 440 108Q468 135 485 172Q502 209 503 251Q503 251 503 251Q503 251 503 251Q503 252 503 252Q503 252 503 252Z',
+ L1:'M957 290V309Q957 399 923 478Q889 558 830 618Q770 677 690 711Q611 745 521 745Q430 745 350 711Q271 677 212 618Q153 558 118 478Q84 399 84 309V290H957ZM918 327H123Q127 407 160 476Q192 546 246 598Q299 649 370 678Q440 708 521 708Q601 708 672 678Q743 649 796 598Q850 546 882 476Q914 407 918 327Z',
+ L2:'M939 197V216Q939 306 905 386Q871 465 812 524Q752 583 672 618Q593 652 503 652Q412 652 332 618Q253 583 194 524Q135 465 100 386Q66 306 66 216V197H939ZM900 234H105Q109 314 142 383Q174 452 228 504Q281 556 352 586Q422 615 503 615Q583 615 654 586Q725 556 778 504Q832 452 864 383Q896 314 900 234ZM710 566Q717 566 722 572Q728 577 728 584Q728 584 728 584Q728 585 728 585Q728 630 710 670Q693 709 664 739Q634 769 594 786Q554 803 509 803Q464 803 424 786Q384 769 354 739Q325 709 308 670Q291 630 291 585Q291 585 291 584Q291 584 291 584Q291 577 296 572Q301 566 309 566Q317 566 322 572Q328 577 328 584Q328 584 328 584Q328 585 328 585Q328 660 381 713Q434 766 509 766Q585 766 638 713Q691 660 691 585Q691 585 691 584Q691 584 691 584Q691 577 696 572Q702 566 709 566Q709 566 710 566Q710 566 710 566Z',
+ L3:'M949 197V216Q949 306 914 386Q880 465 821 524Q762 583 682 618Q603 652 512 652Q422 652 342 618Q263 583 204 524Q144 465 110 386Q76 306 76 216V197H949ZM910 234H115Q118 314 150 383Q183 452 236 504Q290 556 361 586Q432 615 512 615Q593 615 664 586Q734 556 788 504Q841 452 874 383Q906 314 910 234ZM510 842Q462 842 420 822Q378 803 348 770Q318 737 302 694Q287 650 291 601Q292 594 298 589Q303 584 310 584Q318 584 324 590Q329 595 329 603Q329 603 329 604Q329 604 328 605Q325 645 338 682Q350 718 375 746Q400 773 435 789Q470 805 510 805Q551 805 586 789Q620 773 645 746Q670 718 683 682Q696 645 692 605Q692 604 692 604Q692 603 692 603Q692 595 697 590Q702 584 710 584Q718 584 723 589Q728 594 729 601Q733 650 718 694Q703 737 673 770Q643 803 601 822Q559 842 510 842ZM514 826Q506 826 501 821Q496 816 496 808Q496 808 496 808Q496 808 496 808V480Q496 473 501 468Q506 462 514 462Q521 462 526 468Q532 473 532 480V808Q532 808 532 808Q532 808 532 808Q532 816 526 821Q521 826 514 826Q514 826 514 826Q514 826 514 826Z',
+ L4:'M510 186Q462 186 420 206Q378 225 348 258Q318 291 302 334Q287 378 291 426L328 423Q325 383 338 346Q350 310 375 282Q400 255 435 239Q470 223 510 223Q551 223 586 239Q620 255 645 282Q670 310 683 346Q696 383 692 423L729 426Q733 378 718 334Q703 291 673 258Q643 225 601 206Q559 186 510 186ZM798 399Q790 399 785 404Q780 409 780 416Q780 416 780 416Q780 416 780 417Q780 468 760 514Q739 559 703 593Q667 627 618 647Q569 667 513 667Q457 668 408 649Q359 630 322 596Q285 563 264 518Q242 473 241 422Q241 415 236 410Q230 405 222 405Q215 405 210 410Q204 415 204 422Q204 422 204 422Q204 422 204 422Q204 481 229 532Q254 583 296 621Q338 659 394 681Q450 703 514 702Q577 701 632 678Q688 656 730 617Q771 578 794 526Q818 475 817 416Q817 416 817 416Q817 416 817 416Q817 409 812 404Q806 399 799 399Q798 399 798 399Q798 399 798 399ZM929 427 713 425Q713 425 713 425Q713 425 713 425Q705 425 700 420Q694 414 694 406Q694 398 700 392Q705 387 713 387Q713 387 713 387Q713 387 713 387L929 389Q929 389 929 389Q929 389 929 389Q937 389 942 394Q948 400 948 408Q948 416 942 422Q937 427 929 427Q929 427 929 427Q929 427 929 427ZM304 387 93 389Q93 389 93 389Q93 389 93 389Q85 389 80 394Q75 400 75 408Q75 416 80 422Q85 427 93 427Q93 427 93 427Q93 427 94 427L304 425Q305 425 305 425Q305 425 305 425Q312 425 318 420Q323 414 323 406Q323 398 318 392Q312 387 305 387Q304 387 304 387Q304 387 304 387Z',
+ L5:'M512 411Q463 411 421 430Q379 450 349 483Q319 516 304 560Q288 603 293 652L330 648Q326 608 338 572Q351 535 376 508Q401 480 436 464Q471 448 512 448Q552 448 587 464Q622 480 647 508Q672 535 684 572Q697 608 693 648L730 652Q735 603 720 560Q704 516 674 483Q644 450 602 430Q560 411 512 411ZM930 652 714 650Q714 650 714 650Q714 650 714 650Q707 650 702 644Q696 639 696 631Q696 624 702 618Q707 613 714 613Q714 613 714 613Q715 613 715 613L931 615Q931 615 931 615Q931 615 931 615Q938 615 944 620Q949 625 949 633Q949 641 944 646Q938 652 931 652Q931 652 930 652Q930 652 930 652ZM306 613 95 615Q95 615 95 615Q95 615 95 615Q87 615 82 620Q76 625 76 633Q76 641 82 646Q87 652 95 652Q95 652 95 652Q95 652 95 652L306 650Q306 650 306 650Q306 650 306 650Q314 650 320 644Q325 639 325 631Q325 624 320 618Q314 613 306 613Q306 613 306 613Q306 613 306 613Z',
+ L6:'M93 548Q93 548 93 548Q93 548 93 548Q87 548 84 540Q80 532 80 521Q80 510 84 502Q87 495 93 495Q93 495 93 495Q93 495 93 495L931 491Q931 491 931 491Q931 491 931 491Q936 491 940 499Q944 507 944 518Q944 528 940 536Q936 544 931 544Q931 544 931 544Q931 544 931 544L93 548Z',
+ L7:'M929 540 713 538Q713 538 713 538Q713 538 713 538Q705 538 700 532Q694 527 694 519Q694 512 700 506Q705 501 713 501Q713 501 713 501Q713 501 713 501L929 503Q929 503 929 503Q929 503 929 503Q937 503 942 508Q948 514 948 521Q948 529 942 534Q937 540 929 540Q929 540 929 540Q929 540 929 540ZM304 501 93 503Q93 503 93 503Q93 503 93 503Q85 503 80 508Q74 514 74 521Q74 529 80 534Q85 540 93 540Q93 540 93 540Q93 540 93 540L304 538Q304 538 304 538Q304 538 304 538Q312 538 318 532Q323 527 323 519Q323 512 318 506Q312 501 304 501Q304 501 304 501Q304 501 304 501ZM391 540Q391 540 391 540Q391 540 391 540Q383 540 378 534Q372 529 372 521Q372 514 378 508Q383 503 391 503Q391 503 391 503Q391 503 391 503H626Q626 503 626 503Q626 503 626 503Q634 503 639 508Q644 514 644 521Q644 529 639 534Q634 540 626 540Q626 540 626 540Q626 540 626 540H391Z',
+ L8:'M504 636Q455 636 413 656Q371 675 341 708Q311 741 296 785Q280 829 285 877L322 873Q318 833 331 796Q344 760 368 733Q393 706 428 690Q463 673 504 673Q544 673 579 690Q614 706 639 733Q664 760 676 796Q689 833 685 873L722 877Q727 829 712 785Q696 741 666 708Q636 675 594 656Q552 636 504 636ZM708 838Q708 838 708 838Q707 838 707 838Q700 838 694 844Q689 849 689 856Q689 864 694 870Q700 875 707 875Q707 875 707 875Q707 875 707 875L923 877Q923 877 924 877Q924 877 924 877Q931 877 936 872Q942 866 942 858Q942 851 936 846Q931 840 924 840Q924 840 924 840Q924 840 924 840L708 838ZM298 838 88 840Q88 840 88 840Q88 840 88 840Q80 840 74 846Q69 851 69 858Q69 866 74 872Q80 877 88 877Q88 877 88 877Q88 877 88 877L298 875Q298 875 298 875Q298 875 298 875Q306 875 312 870Q317 864 317 856Q317 849 312 844Q306 838 298 838Q298 838 298 838Q298 838 298 838ZM512 132 115 136V154Q116 236 148 308Q179 380 233 434Q287 487 359 518Q431 549 513 549Q595 548 667 516Q739 485 792 431Q846 377 877 305Q908 233 908 151V132H512ZM512 169H867Q863 240 834 302Q806 365 758 411Q711 457 648 484Q585 511 513 511Q441 512 378 486Q315 459 267 413Q219 367 190 305Q161 243 156 172L512 169Z',
+ L9:'M513 619Q471 619 430 610Q388 600 350 582Q311 563 276 537Q241 511 211 478Q182 444 158 406Q135 367 119 324Q103 282 95 236Q87 190 87 143V123H122V143Q122 186 130 228Q138 270 152 309Q167 348 188 384Q209 419 236 449Q263 480 296 504Q328 528 364 544Q399 561 437 570Q475 578 513 578Q551 578 588 570Q626 561 662 544Q697 528 729 504Q761 480 789 449Q816 419 837 384Q858 348 872 309Q887 270 895 228Q903 186 903 143V123H938V143Q938 190 930 236Q922 282 906 324Q890 367 866 406Q843 444 814 478Q784 511 749 537Q714 563 676 582Q637 600 596 610Q555 619 513 619ZM102 163V123H911V163H102ZM152 864 319 548 350 569 215 824H806L674 569L705 548L868 864H152Z',
+ M1:'M913 737Q913 737 913 737Q913 737 913 737Q910 737 908 736Q906 736 904 735L104 352Q99 350 96 346Q93 341 93 335Q93 327 98 322Q104 317 112 317Q112 317 112 317Q112 317 112 317H912Q912 317 912 317Q912 317 913 317Q920 317 926 322Q931 327 931 335Q931 343 926 348Q920 354 913 354Q912 354 912 354Q912 354 912 354H194L920 702Q925 704 928 708Q931 713 931 719Q931 726 926 732Q920 737 913 737Z',
+ M2:'M913 737Q913 737 913 737Q913 737 913 737Q910 737 908 736Q906 736 904 735L104 352Q99 350 96 346Q93 341 93 335Q93 327 98 322Q104 317 112 317Q112 317 112 317Q112 317 112 317H912Q912 317 912 317Q912 317 913 317Q920 317 926 322Q931 327 931 335Q931 343 926 348Q920 354 913 354Q912 354 912 354Q912 354 912 354H194L920 702Q925 704 928 708Q931 713 931 719Q931 726 926 732Q920 737 913 737ZM913 615Q913 615 913 615Q913 615 913 615Q910 615 908 614Q906 613 904 612L364 352Q360 350 357 346Q354 341 354 335Q354 327 360 322Q365 317 372 317Q375 317 377 317Q379 317 381 318L920 579Q925 581 928 586Q931 590 931 596Q931 604 926 609Q920 614 913 615Z',
+ M3:'M910 633Q910 634 910 634Q910 634 910 634Q910 642 904 648Q899 653 891 653Q884 653 878 648Q873 642 873 634Q873 634 873 634Q873 633 873 633Q873 565 824 516Q775 468 706 468Q637 468 588 516Q540 565 540 633Q540 634 540 634Q540 634 540 634Q540 642 534 648Q529 653 521 653Q514 653 508 648Q503 642 503 634Q503 634 503 634Q503 633 503 633Q503 591 519 554Q535 518 562 490Q590 463 627 447Q664 431 706 431Q748 431 786 447Q823 463 850 490Q878 518 894 554Q910 591 910 633ZM536 625Q536 632 530 637Q525 642 518 642Q510 642 504 637Q499 632 499 624Q497 555 447 508Q397 461 328 463Q258 464 210 514Q163 564 165 633Q165 633 165 634Q165 634 165 634Q165 642 160 648Q154 653 146 653Q139 653 134 648Q128 642 128 634Q128 634 128 634Q128 634 128 634Q127 592 142 554Q157 517 184 488Q211 460 248 443Q285 426 327 425Q369 424 406 439Q444 454 472 481Q501 508 518 544Q535 581 536 623Q536 624 536 624Q536 624 536 624Q536 624 536 624Q536 625 536 625Z',
+ M4:'M536 439Q536 446 530 451Q525 456 518 456Q510 456 504 450Q499 445 499 438Q497 369 447 322Q397 274 328 276Q258 278 210 328Q163 377 165 446Q165 446 165 446Q165 447 165 448Q165 455 160 460Q154 466 146 466Q139 466 134 460Q128 455 128 448Q128 447 128 447Q128 447 128 447Q127 405 142 368Q157 330 184 302Q211 274 248 257Q285 240 327 239Q369 238 406 253Q444 268 472 295Q501 322 518 358Q535 395 536 437Q536 437 536 438Q536 438 536 438Q536 438 536 438Q536 438 536 439ZM884 838Q881 838 879 838Q877 837 875 836L141 463Q136 461 133 456Q130 452 130 447Q130 439 136 434Q141 428 149 428Q151 428 154 428Q156 429 157 430L892 803Q897 805 900 810Q903 814 903 819Q903 827 898 832Q892 838 884 838Q884 838 884 838Q884 838 884 838Z',
+ M5:'M910 447Q910 447 910 447Q910 447 910 448Q910 455 904 460Q899 466 891 466Q884 466 878 460Q873 455 873 448Q873 447 873 447Q873 447 873 447Q873 378 824 330Q775 281 706 281Q637 281 588 330Q540 378 540 447Q540 447 540 447Q540 447 540 448Q540 455 534 460Q529 466 521 466Q514 466 508 460Q503 455 503 448Q503 447 503 447Q503 447 503 447Q503 405 519 368Q535 331 562 304Q590 276 627 260Q664 244 706 244Q748 244 786 260Q823 276 850 304Q878 331 894 368Q910 405 910 447ZM536 439Q536 446 530 451Q525 456 518 456Q510 456 504 450Q499 445 499 438Q497 369 447 322Q397 274 328 276Q258 278 210 328Q163 377 165 446Q165 446 165 446Q165 447 165 448Q165 455 160 460Q154 466 146 466Q139 466 134 460Q128 455 128 448Q128 447 128 447Q128 447 128 447Q127 405 142 368Q157 330 184 302Q211 274 248 257Q285 240 327 239Q369 238 406 253Q444 268 472 295Q501 322 518 358Q535 395 536 437Q536 437 536 438Q536 438 536 438Q536 438 536 438Q536 438 536 439ZM884 838Q881 838 879 838Q877 837 875 836L141 463Q136 461 133 456Q130 452 130 447Q130 439 136 434Q141 428 149 428Q151 428 154 428Q156 429 157 430L892 803Q897 805 900 810Q903 814 903 819Q903 827 898 832Q892 838 884 838Q884 838 884 838Q884 838 884 838Z',
+ M6:'M908 780Q908 780 908 780Q908 781 908 781Q908 789 902 794Q897 800 889 800Q881 800 876 794Q870 789 870 781Q870 781 870 780Q870 780 870 780Q870 710 820 660Q771 611 700 611Q629 611 579 660Q529 710 529 780Q529 780 529 780Q529 781 529 781Q529 789 524 794Q519 800 511 800Q503 800 498 794Q492 789 492 781Q492 781 492 780Q492 780 492 780Q492 737 508 700Q525 662 553 634Q581 606 619 590Q657 573 700 573Q743 573 780 590Q818 606 846 634Q875 662 892 700Q908 737 908 780ZM526 772Q525 779 520 784Q514 789 507 789Q499 789 494 784Q489 778 488 771Q487 700 436 652Q384 603 313 605Q242 607 194 658Q145 709 146 779Q146 780 146 780Q146 781 146 781Q146 789 141 794Q136 800 128 800Q120 800 114 794Q109 789 109 781Q109 781 109 781Q109 781 109 780Q108 738 124 700Q139 661 166 632Q194 603 232 586Q269 569 312 568Q355 567 394 582Q432 597 461 624Q490 652 507 690Q524 727 526 770Q526 770 526 770Q526 771 526 771Q526 771 526 772Q526 772 526 772ZM880 297Q881 376 850 436Q818 496 765 537Q712 577 644 598Q577 618 506 619Q436 620 368 600Q300 581 246 541Q192 502 159 442Q126 382 125 303Q125 303 125 303Q125 303 125 302Q125 295 131 290Q137 285 145 285Q154 285 160 290Q165 295 165 302Q165 303 165 303Q165 303 165 303Q166 375 196 428Q225 481 273 516Q321 551 382 568Q442 585 506 585Q570 584 630 566Q691 547 738 512Q784 476 812 422Q841 369 840 297Q840 297 840 297Q840 297 840 296Q840 289 846 284Q852 279 860 279Q869 279 874 284Q880 289 880 296Q880 297 880 297Q880 297 880 297Z',
+ M7:'M540 448Q539 455 534 460Q529 465 521 465Q514 465 508 460Q503 455 503 447Q501 378 451 331Q401 284 332 286Q262 287 214 337Q167 387 169 456Q169 456 169 456Q169 457 169 457Q169 465 164 470Q158 476 150 476Q143 476 138 470Q132 465 132 457Q132 457 132 457Q132 457 132 457Q131 415 146 378Q161 340 188 312Q215 283 252 266Q288 249 331 248Q373 247 410 262Q448 277 476 304Q505 331 522 368Q539 404 540 446Q540 447 540 447Q540 447 540 447Q540 448 540 448Q540 448 540 448ZM888 848Q886 848 884 847Q881 846 880 845L144 473Q140 471 137 466Q134 462 134 456Q134 449 140 444Q145 438 153 438Q155 438 157 438Q159 439 161 440L897 812Q901 815 904 819Q907 823 907 829Q907 837 902 842Q896 848 888 848Q888 848 888 848Q888 848 888 848ZM524 475Q517 475 512 470Q507 465 507 458Q504 415 518 376Q533 337 560 308Q587 278 624 260Q662 243 705 242Q748 241 786 256Q825 272 854 300Q882 328 898 366Q915 404 914 447Q914 455 908 460Q903 466 896 466Q888 466 882 460Q877 455 877 447Q877 447 877 447Q877 447 877 447Q878 376 828 326Q777 277 706 279Q635 281 587 333Q539 385 544 455Q544 456 544 456Q544 456 544 457Q544 464 538 470Q533 475 525 475Q525 475 524 475Q524 475 524 475ZM153 475Q153 475 153 475Q153 475 152 475Q145 475 140 470Q134 464 134 456Q134 449 140 444Q145 438 152 438Q153 438 153 438Q153 438 153 438H897Q898 438 898 438Q898 438 898 438Q905 438 910 444Q916 449 916 456Q916 464 910 470Q905 475 898 475Q898 475 898 475Q898 475 897 475H153Z',
+ M8:'M335 857Q334 780 388 724Q442 669 519 668Q596 668 652 722Q707 776 708 853Q708 853 708 853Q708 853 708 854Q708 861 702 866Q697 872 689 872Q681 872 676 866Q670 861 670 854Q670 853 670 853Q670 853 670 853Q670 791 626 748Q582 705 520 706Q458 706 414 750Q371 795 372 857Q372 857 372 857Q372 857 372 857Q372 865 366 870Q361 876 354 876Q346 876 340 870Q335 865 335 857Q335 857 335 857Q335 857 335 857ZM353 875Q345 875 340 870Q335 864 335 857Q335 857 335 857Q335 857 335 857V149Q335 149 335 149Q335 149 335 149Q335 141 340 136Q345 130 353 130Q361 130 366 136Q372 141 372 149Q372 149 372 149Q372 149 372 149V857Q372 857 372 857Q372 857 372 857Q372 865 366 870Q361 875 353 875Q353 875 353 875Q353 875 353 875ZM688 875Q680 875 675 870Q670 864 670 857Q670 857 670 857Q670 857 670 857V149Q670 149 670 149Q670 149 670 149Q670 141 676 136Q681 130 688 130Q696 130 702 136Q707 141 707 149Q707 149 707 149Q707 149 707 149V857Q707 857 707 857Q707 857 707 857Q707 865 702 870Q696 875 688 875Q688 875 688 875Q688 875 688 875Z',
+ M9:'M884 838Q881 838 879 838Q877 837 875 836L141 463Q136 461 133 456Q130 452 130 447Q130 439 136 434Q141 428 149 428Q151 428 154 428Q156 429 157 430L892 803Q897 805 900 810Q903 814 903 819Q903 827 898 832Q892 838 884 838Q884 838 884 838Q884 838 884 838ZM56 451Q56 392 78 340Q101 288 140 249Q179 210 231 188Q283 165 342 165Q401 165 453 188Q505 210 544 249Q583 288 606 340Q628 392 628 451Q628 452 628 452Q628 452 628 452Q628 460 622 466Q617 471 610 471Q602 471 596 466Q591 460 591 452Q591 452 591 452Q591 452 591 451Q591 400 572 354Q552 309 518 276Q484 242 439 222Q394 203 342 203Q290 203 245 222Q200 242 166 276Q132 309 112 354Q93 400 93 451Q93 459 88 464Q82 470 74 470Q67 470 62 464Q56 459 56 451ZM130 447Q130 404 146 366Q163 328 192 300Q220 271 258 254Q296 238 339 238Q382 238 420 254Q458 271 486 300Q514 328 530 366Q547 404 547 447Q547 447 547 447Q547 447 547 447Q547 454 542 460Q536 465 529 465Q521 465 516 460Q510 454 510 447Q510 447 510 447Q510 447 510 447Q510 376 460 326Q410 275 339 275Q268 275 218 326Q167 376 167 447Q167 447 167 447Q167 447 167 447Q167 454 162 460Q157 465 149 465Q141 465 136 460Q130 454 130 447Q130 447 130 447Q130 447 130 447Z'
+};
+function gSym(f,c,x,y,k=0.022){const d=SYM[f+c];if(!d)return '';return `<path d="${d}" fill="${C.ink}" transform="translate(${x-512*k} ${y+500*k}) scale(${k} ${-k})"/>`}
+
+function station(r,dp){
+  const cx=150,cy=108,R=13,t=(x,y,s,a='middle',sz=17,c=C.ink,w=600)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="${sz}" font-weight="${w}" fill="${c}" font-family="Barlow Condensed,Barlow,sans-serif" stroke="#fbfbf6" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${s}</text>`;
+  let n=okta(r.cloud_cover);if((r.weather_code===45||r.weather_code===48)&&n===8)n=9;
+  const ly=layers(r),o=v=>okta(v)??'–',g=r.g||{};
+  const lay=(f,c,v,y)=>c?gSym(f,c,cx,y,0.028):(num(v)&&v>5?t(cx,y+5,f+o(v),'middle',15,'#2b4a7a',600):'');
+  const p=num(r.pressure_msl)?String(Math.round(r.pressure_msl*10)).slice(-3):'–';
+  const tend=num(dp)?(dp>=0?'+':'−')+String(Math.round(Math.abs(dp)*10)).padStart(2,'0'):'';
+  const vis=num(r.visibility)?(r.visibility>=10000?nf(r.visibility/1000):nf(r.visibility/1000,1)):'';
+  const base=lcl(r),baseT=ly.L>5&&num(base)?(base<1000?Math.round(base/50)*50+' m':nf(base/1000,1)+' km'):'';
+  return barb(r.wind_direction_10m,r.wind_speed_10m,cx,cy,R)+cloudCircle(n,cx,cy,R)
+    +t(cx-24,cy-14,nf(r.temperature_2m),'end',22)+t(cx-24,cy+30,nf(r.dew_point_2m),'end',22)
+    +t(cx+24,cy-14,p,'start',22)+t(cx+24,cy+12,tend,'start',18,C.ink,500)+tendSym(dp,cx+58,cy+6)
+    +wwSym(r.weather_code,cx-40,cy+2)+(vis?t(cx-62,cy+7,vis,'end',16,'#333',500):'')
+    +lay('H',g.H,ly.H,cy-58)+lay('M',g.M,ly.M,cy-34)+lay('L',g.L,ly.L,cy+38)
+    +(num(ly.L)&&ly.L>5?t(cx+16,cy+43,o(ly.L),'start',15,'#2b4a7a',600):'')+(baseT?t(cx+28,cy+43,baseT,'start',14,'#444',500):'');
+}
+
+/* ---------- Daten ---------- */
+async function fetchJSON(url){const r=await fetch(url);const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.reason||('HTTP '+r.status));return j}
+function apiURL(){return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:loc.lat,longitude:loc.lon,hourly:ALL.join(','),models:model,timezone:'auto',timeformat:'unixtime',wind_speed_unit:'kn',past_hours:6,forecast_hours:48})}
+function demoData(){
+  const t0=Math.floor(Date.now()/36e5)*3600-6*3600,n=54,h={time:[]};ALL.forEach(v=>h[v]=[]);
+  for(let i=0;i<n;i++){
+    const t=t0+i*3600,hr=new Date(t*1000).getHours(),x=i/n;
+    const low=Math.max(0,Math.min(100,95-i*6+(i>34?(i-34)*9:0)));
+    const mid=Math.max(0,Math.min(100,60*Math.exp(-((i-10)**2)/30)));
+    const high=Math.max(0,Math.min(100,i>20?(i-20)*7:10));
+    const T=3+3*sin((hr-9)/24*2*Math.PI)-x*2,Td=T-(1.2+i*0.15+(hr>10&&hr<16?2:0));
+    const pr=i<8?0.3:i>44?0.4:0,ws=14-i*0.18;
+    const vals={temperature_2m:T,dew_point_2m:Td,relative_humidity_2m:Math.min(100,100*Math.exp(17.62*Td/(243.12+Td))/Math.exp(17.62*T/(243.12+T))),pressure_msl:1009+i*0.22,cloud_cover_low:low,cloud_cover_mid:mid,cloud_cover_high:high,cloud_cover:Math.min(100,100*(1-(1-low/100)*(1-mid/100)*(1-high/100))),visibility:pr?6000:24000,precipitation:pr,precipitation_probability:pr?70:5,weather_code:pr?(i<8?61:51):low>85?3:low>40?2:high>30?1:0,wind_speed_10m:Math.max(0,ws),wind_direction_10m:250+i*1.5,wind_gusts_10m:Math.max(0,ws*1.7),cape:0,freezing_level_height:900-i*8,wind_speed_250hPa:70+i*1.2};
+    const Z={1000:110,925:760,850:1460,700:3010,600:4200,500:5570,400:7190,300:9160,250:10360,200:11790};
+    const C0={1000:low*0.5,925:low,850:low*0.8,700:mid,600:mid*0.9,500:mid*0.4,400:high*0.3,300:high,250:high,200:high*0.6};
+    LV.forEach(p=>{vals[`cloud_cover_${p}hPa`]=Math.min(100,C0[p]);vals[`temperature_${p}hPa`]=T-6.5*Z[p]/1000;vals[`geopotential_height_${p}hPa`]=Z[p]});
+    h.time.push(t);ALL.forEach(v=>h[v].push(Math.round(vals[v]*10)/10));
+  }
+  return{latitude:loc.lat,longitude:loc.lon,timezone:'Europe/Berlin',elevation:34,hourly:h};
+}
+window.wsDemo=demoData;
+
+let last=null;
+async function load(){
+  $('stand').textContent='Lade Daten …';
+  try{const j=await fetchJSON(apiURL());render(j,false);setMsg('')}
+  catch(e){render(demoData(),true);setMsg('Live-Daten nicht erreichbar ('+e.message+'). Angezeigt werden Demo-Daten. Öffne die Seite als lokale Datei oder von einem Webserver, damit sie Open-Meteo erreicht.',true)}
+}
+function setMsg(s,w){$('msg').textContent=s;$('msg').className=w?'warn':''}
+
+/* ---------- Darstellung ---------- */
+function render(j,demo){
+  tz=j.timezone||'UTC';
+  const h=j.hourly;if(!h||!Array.isArray(h.time)||!h.time.length)throw new Error('Leere Antwort');
+  const R=h.time.map((t,i)=>{const o={t:new Date(t*1000)};ALL.forEach(v=>{const x=h[v]?.[i];o[v]=num(x)?x:null});return o});
+  const now=Date.now();let i=0;R.forEach((r,k)=>{if(Math.abs(r.t-now)<Math.abs(R[i].t-now))i=k});
+  const cur=R[i],dp=i>=3&&num(R[i-3].pressure_msl)&&num(cur.pressure_msl)?cur.pressure_msl-R[i-3].pressure_msl:null;
+  elev=num(j.elevation)?j.elevation:0;R.forEach((r,k)=>r.g=diag(R,k));
+  last={R,i};
+  $('place').textContent=loc.name;
+  $('stand').textContent=`${nf(Math.abs(loc.lat),2)}° ${loc.lat<0?'S':'N'}, ${nf(Math.abs(loc.lon),2)}° ${loc.lon<0?'W':'O'}${num(j.elevation)?' · '+Math.round(j.elevation)+' m':''} · Modellstunde ${hm(cur.t)} · abgerufen ${hm(new Date())}${demo?' · DEMO':''}`;
+  $('sm').innerHTML=station(cur,dp);
+  $('smcap').textContent=`Stationsmodell für ${hm(cur.t)} Uhr (${tz})`;
+  $('wwtxt').textContent=(WW[cur.weather_code]??'Wetterzustand unbekannt')+(num(cur.weather_code)?` (ww ${cur.weather_code})`:'');
+  const ly=layers(cur),base=lcl(cur),ws=cur.wind_speed_10m;
+  const V=[
+    ['Temperatur',nf(cur.temperature_2m,1)+' °C'],['Taupunkt',nf(cur.dew_point_2m,1)+' °C','Spread '+nf(num(cur.temperature_2m)&&num(cur.dew_point_2m)?cur.temperature_2m-cur.dew_point_2m:null,1)+' K'],
+    ['Relative Feuchte',nf(cur.relative_humidity_2m)+' %'],['Luftdruck (NN)',nf(cur.pressure_msl,1)+' hPa',num(dp)?`3 h: ${dp>=0?'+':'−'}${nf(Math.abs(dp),1)} hPa`:''],
+    ['Wind',`${compass(cur.wind_direction_10m)} ${nf(ws)} kn`,`${nf(num(ws)?ws*1.852:null)} km/h · ${bft(ws)??'–'} Bft · ${nf(cur.wind_direction_10m)}°`],['Böen',nf(cur.wind_gusts_10m)+' kn',nf(num(cur.wind_gusts_10m)?cur.wind_gusts_10m*1.852:null)+' km/h'],
+    ['Sicht',num(cur.visibility)?nf(cur.visibility/1000,cur.visibility<5000?1:0)+' km':'–'],['Gesamtbedeckung',(okta(cur.cloud_cover)??'–')+'/8',nf(cur.cloud_cover)+' %'],
+    ['Tief / Mittel / Hoch',`${okta(ly.L)}/${okta(ly.M)}/${okta(ly.H)}`,`${nf(ly.L)} · ${nf(ly.M)} · ${nf(ly.H)} %`],['Wolkenbasis (geschätzt)',num(base)?Math.round(base/50)*50+' m':'–','über Grund, 125 m × Spread'],
+    ['Niederschlag',nf(cur.precipitation,1)+' mm/h',num(cur.precipitation_probability)?'Wahrsch. '+cur.precipitation_probability+' %':''],['CAPE',nf(cur.cape)+' J/kg'],
+    ...(()=>{const N=nightOf(now);if(!N)return[['Sonne','Polartag']];const il=moonIllum(now);return[['Sonne',N.polar?'Polarnacht':'↓ '+hm(N.set)+' · ↑ '+hm(N.rise)],['Mond',Math.round(il.frac*100)+' %',PH[Math.round(il.phase*8)%8]]]})(),
+    ['Nullgradgrenze',num(cur.freezing_level_height)?nf(cur.freezing_level_height)+' m':'–'],['Jet 250 hPa',nf(cur.wind_speed_250hPa)+' kn']
+  ];
+  const G=cur.g;
+  $('gen').innerHTML=[['H','Hohe Wolken (C<sub>H</sub>)',G.H,ly.H],['M','Mittelhohe Wolken (C<sub>M</sub>)',G.M,ly.M],['L','Tiefe Wolken (C<sub>L</sub>)',G.L,ly.L]].map(([f,lab,c,v])=>`<div><svg viewBox="-13 -11 26 22" aria-hidden="true">${gSym(f,c,0,0)}</svg><span>${lab}</span><b>${c?`C<sub>${f}</sub>${c} · ${esc(gName(f,c))}`:'keine'}</b><i>${okta(v)??'–'}/8${f==='L'&&G.topP&&[2,3,9].includes(c)?` · Obergrenze ca. ${G.topP} hPa${num(G.topT)?' ('+nf(G.topT)+' °C)':''}`:''}</i></div>`).join('')
+    +(G.has?'':'<p>Dieses Modell liefert kein Höhenprofil, die Diagnose ist daher grober.</p>');
+  $('vals').innerHTML=V.map(([a,b,c])=>`<div class="v"><span>${esc(a)}</span><b>${esc(b)}</b>${c?`<i>${esc(c)}</i>`:''}</div>`).join('');
+  renderClouds(R,i);renderCards(R,i);renderNight(R,now);
+  $('legsm').innerHTML=station({temperature_2m:4,dew_point_2m:2,pressure_msl:1015.2,cloud_cover:75,cloud_cover_low:62,cloud_cover_mid:30,cloud_cover_high:50,weather_code:61,visibility:8000,wind_speed_10m:25,wind_direction_10m:240,g:{L:5,M:3,H:1}},1.3);
+}
+const cellBg=v=>num(v)?`background:rgba(214,232,247,${(0.08+0.92*v/100).toFixed(2)});color:${v>45?'#06131e':'#c9d6e2'}`:'background:#1a2a39';
+function renderClouds(R,i){
+  const S=R.slice(Math.max(0,i-3),Math.min(R.length,i+22)),nowT=R[i].t;
+  const row=(lab,f)=>`<div class="lab">${lab}</div>`+S.map(r=>f(r,+r.t===+nowT?' now':'')).join('');
+  const sunCell=r=>{const a=sunAlt(+r.t);const c=a>0?'#f0c75e':a>-6?'#b07a52':a>-12?'#5b4f78':a>-18?'#2e3558':'#0a0f1a';return c};
+  $('cg').style.gridTemplateColumns=`auto repeat(${S.length},minmax(38px,1fr))`;
+  $('cg').innerHTML=
+    row('',(r,n)=>`<div class="${n}" style="color:var(--mute)">${HR(r.t)}</div>`)
+   +row('Hoch',(r,n)=>{const v=layers(r).H;return `<div class="cl${n}" style="${cellBg(v)}">${nf(v)}</div>`})
+   +row('Mittel',(r,n)=>{const v=layers(r).M;return `<div class="cl${n}" style="${cellBg(v)}">${nf(v)}</div>`})
+   +row('Tief',(r,n)=>{const v=layers(r).L;return `<div class="cl${n}" style="${cellBg(v)}">${nf(v)}</div>`})
+   +row('Gesamt',(r,n)=>`<div class="${n}"><b>${okta(r.cloud_cover)??'–'}</b>/8</div>`)
+   +row('Regen mm',(r,n)=>`<div class="${n}" style="color:${r.precipitation>0?'#8fd0ff':'var(--mute)'}">${r.precipitation>0?nf(r.precipitation,1):'·'}</div>`)
+   +row('Temp °C',(r,n)=>`<div class="${n}">${nf(r.temperature_2m)}</div>`)
+   +row('Sonne',(r,n)=>`<div class="${n}" style="background:${sunCell(r)};height:14px;padding:0"></div>`);
+  const ref=R[i],P=LV.map(p=>({p,z:ref[`geopotential_height_${p}hPa`]})).filter(l=>!num(l.z)||l.z>elev+30).reverse();
+  $('vs').style.gridTemplateColumns=$('cg').style.gridTemplateColumns;
+  const ok=P.some(l=>S.some(r=>num(r[`cloud_cover_${l.p}hPa`])));
+  $('vs').innerHTML=row('',(r,n)=>`<div class="${n}" style="color:var(--mute)">${HR(r.t)}</div>`)
+   +(ok?P.map(l=>row(`${l.p} hPa${num(l.z)?' · '+nf(l.z/1000,1)+' km':''}`,(r,n)=>{const v=r[`cloud_cover_${l.p}hPa`],T=r[`temperature_${l.p}hPa`];return `<div class="cl${n}" style="${cellBg(v)}${num(T)&&T<=-20&&v>=30?';box-shadow:inset 0 -3px 0 #9fd3ff':''}" title="${l.p} hPa: ${nf(v)} %, ${nf(T)} °C">${num(v)?nf(v):''}</div>`})).join(''):'')
+   +row('C<sub>H</sub>',(r,n)=>`<div class="gn${n}">${gAbbr('H',r.g.H)}</div>`)
+   +row('C<sub>M</sub>',(r,n)=>`<div class="gn${n}">${gAbbr('M',r.g.M)}</div>`)
+   +row('C<sub>L</sub>',(r,n)=>`<div class="gn${n}">${gAbbr('L',r.g.L)}</div>`);
+  $('vsnote').hidden=ok;
+}
+const gl=r=>['L','M','H'].map(f=>gAbbr(f,r.g[f])).filter(Boolean).join(' · ')||'keine';
+function renderCards(R,i){
+  const dpAt=k=>k>=3&&num(R[k].pressure_msl)&&num(R[k-3].pressure_msl)?R[k].pressure_msl-R[k-3].pressure_msl:null;
+  $('cards').innerHTML=[1,2,3].map(k=>{const r=R[i+k];if(!r)return '';const l=layers(r);
+    return `<div class="card fade"><div class="paper"><svg viewBox="40 26 200 164" role="img" aria-label="Stationsmodell ${hm(r.t)}">${station(r,dpAt(i+k))}</svg></div>
+    <div class="t"><b>+${k} h · ${hm(r.t)} Uhr</b>${esc(WW[r.weather_code]??'–')} · ${nf(r.temperature_2m,1)} °C<br>Tief ${nf(l.L)} % · Mittel ${nf(l.M)} % · Hoch ${nf(l.H)} %<br>Wolken: ${gl(r)}<br>Wind ${compass(r.wind_direction_10m)} ${nf(r.wind_speed_10m)} kn · Niederschlag ${nf(r.precipitation,1)} mm</div></div>`}).join('');
+}
+function clarity(r){const l=layers(r);let c=(1-l.L/100)*(1-0.9*l.M/100)*(1-0.6*l.H/100);if(r.relative_humidity_2m>95)c*=0.85;if(num(r.visibility)&&r.visibility<10000)c*=0.8;if(r.precipitation>0.05)c*=0.3;return Math.round(100*c)}
+function renderNight(R,now){
+  const N=nightOf(now);
+  if(!N){$('nh').textContent='Heute Nacht';$('vbig').textContent='Keine Nacht';$('vbig').className='big mid';$('vtxt').textContent='Die Sonne geht im Vorhersagezeitraum nicht unter.';$('tw').innerHTML='';$('nt').innerHTML='';return}
+  const ill=moonIllum(N.ast.dusk||N.set);
+  const end=N.rise||new Date(+N.set+24*36e5);
+  const rows=R.filter(r=>r.t>=+N.set-30*6e4&&r.t<=+end).map(r=>{
+    const sa=sunAlt(+r.t),ma=moonAlt(+r.t),il=moonIllum(+r.t).frac,cl=clarity(r);
+    const sunF=sa<=-18?1:sa>=-6?0.1:0.1+0.9*(-6-sa)/12;
+    const moonF=ma>0?1-0.7*il*Math.min(1,0.3+ma/40):1;
+    return{r,sa,ma,cl,deep:Math.round(cl*sunF*moonF)}});
+  const ongoing=+N.set<now;
+  $('nh').textContent=(ongoing?'Diese Nacht':'Heute Nacht')+': Sterne beobachten?';
+  const dark=rows.filter(x=>x.sa<-12&&+x.r.t>=now-36e5);
+  let best=null;for(let k=0;k<dark.length;k++){const w=dark.slice(k,k+2),a=w.reduce((s,x)=>s+x.cl,0)/w.length;if(!best||a>best.a)best={a,from:w[0].r.t,to:new Date(+w[w.length-1].r.t+36e5)}}
+  const big=$('vbig');
+  if(!rows.length){big.textContent='Keine Modelldaten für die Nacht';big.className='big mid'}
+  else if(!best){big.textContent='Keine dunkle Phase in den Daten';big.className='big mid'}
+  else{const a=Math.round(best.a);big.textContent=(a>=70?'Gute Chancen':a>=40?'Lückenhaft':'Kaum Chancen')+` · beste Phase ${hm(best.from)}–${hm(best.to)} Uhr`;big.className='big '+(a>=70?'ok':a>=40?'mid':'bad')}
+  const dew=rows.some(x=>num(x.r.temperature_2m)&&num(x.r.dew_point_2m)&&x.r.temperature_2m-x.r.dew_point_2m<2&&x.sa<-6);
+  const jet=Math.max(...rows.map(x=>x.r.wind_speed_250hPa??0));
+  const mtxt=`Mond: ${PH[Math.round(ill.phase*8)%8]}, ${Math.round(ill.frac*100)} % beleuchtet${N.mrise?', Aufgang '+hm(N.mrise):''}${N.mset?', Untergang '+hm(N.mset):''}.`;
+  $('vtxt').textContent=(best?`Mittlere Klarheit im besten 2-h-Fenster ${Math.round(best.a)} %. `:'')+mtxt+(dew?' Taugefahr für die Optik (Spread unter 2 K): Taukappe oder Heizband einplanen.':'')+(jet>100?` Starker Jet (bis ${Math.round(jet)} kn in 250 hPa): unruhiges Seeing wahrscheinlich.`:jet>0?` Jet bis ${Math.round(jet)} kn in 250 hPa.`:'');
+  const T=[['Sonnenuntergang',N.polar?null:N.set],['Ende bürgerl. Dämmerung',N.civ.dusk],['Ende naut. Dämmerung',N.nau.dusk],['Astronomische Nacht ab',N.ast.dusk],['Astronomische Nacht bis',N.ast.dawn],['Sonnenaufgang',N.rise]];
+  $('tw').innerHTML=T.map(([a,b])=>`<div>${a}<b>${b?hm(b):a==='Sonnenuntergang'&&N.polar?'Polarnacht':'–'}</b></div>`).join('');
+  const sw=v=>`<span style="${cellBg(v)}">${nf(v)}</span>`;
+  const sc=v=>`<div class="score"><span class="bar"><i style="width:${v}%"></i></span>${v}</div>`;
+  $('nt').innerHTML=`<thead><tr><th>Zeit</th><th>Himmel</th><th>Tief/Mittel/Hoch %</th><th>Gattungen</th><th>Klarheit</th><th>Deep-Sky</th><th>T / Td °C</th><th>Feuchte</th><th>Wind</th><th>Jet</th><th>Mond</th></tr></thead><tbody>`+
+    rows.map(x=>{const r=x.r,l=layers(r);const sky=x.sa>-0.833?'Tag':x.sa>-6?'bürgerl.':x.sa>-12?'nautisch':x.sa>-18?'astron.':'Nacht';
+      return `<tr class="${x.sa<-18?'dark':''}"><td>${hm(r.t)}</td><td>${sky}</td><td><div class="lmh">${sw(l.L)}${sw(l.M)}${sw(l.H)}</div></td><td>${gl(r)}</td><td>${sc(x.cl)}</td><td>${sc(x.deep)}</td><td>${nf(r.temperature_2m,1)} / ${nf(r.dew_point_2m,1)}</td><td>${nf(r.relative_humidity_2m)} %</td><td>${compass(r.wind_direction_10m)} ${nf(r.wind_speed_10m)} kn</td><td>${nf(r.wind_speed_250hPa)} kn</td><td>${x.ma>0?nf(x.ma)+'°':'unter Horizont'}</td></tr>`}).join('')+'</tbody>';
+}
+
+/* ---------- Bedienung ---------- */
+$('model').innerHTML=MODELS.map(([v,l])=>`<option value="${v}"${v===model?' selected':''}>${l}</option>`).join('');
+$('model').addEventListener('change',e=>{model=e.target.value;store.set('model',model);load()});
+$('reload').addEventListener('click',load);
+$('sf').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;$('hits').innerHTML='';
+  try{const j=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:6,language:'de',format:'json'}));
+    const res=j.results||[];if(!res.length){setMsg('Kein Ort gefunden.');return}
+    $('hits').innerHTML=res.map((r,k)=>`<button type="button" data-k="${k}">${esc(r.name)}${r.admin1?', '+esc(r.admin1):''} (${esc(r.country_code||'')}${num(r.elevation)?', '+Math.round(r.elevation)+' m':''})</button>`).join('');
+    $('hits').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const r=res[+b.dataset.k];loc={name:r.name,lat:r.latitude,lon:r.longitude};store.set('loc',loc);$('hits').innerHTML='';$('q').value='';load()};
+  }catch(err){setMsg('Ortssuche nicht erreichbar ('+err.message+').',true)}
+});
+$('geo').addEventListener('click',()=>{
+  if(!navigator.geolocation){setMsg('Standortabfrage wird hier nicht unterstützt.',true);return}
+  navigator.geolocation.getCurrentPosition(p=>{loc={name:'Mein Standort',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};store.set('loc',loc);load()},err=>setMsg('Standort nicht verfügbar ('+err.message+').',true),{timeout:10000});
+});
+setInterval(load,15*6e4);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&last&&Date.now()-last.R[last.i].t>45*6e4)load()});
+load();
+}
+// Als Web-App installierbar: Service Worker nur auf einer echten Webadresse (https oder localhost)
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window.isSecureContext){
+  try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>

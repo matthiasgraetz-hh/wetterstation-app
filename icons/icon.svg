@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Logo der Wetterstation: Stationskreis mit 4/8 Bedeckung, Windfahne (20 kn aus NO) und ein Stern -->
+  <rect width="512" height="512" fill="#1B4569"/>
+  <g transform="rotate(45 200 320)" stroke="#FBFBF6" stroke-width="20" stroke-linecap="round" fill="none">
+    <line x1="200" y1="232" x2="200" y2="120"/>
+    <line x1="200" y1="120" x2="262" y2="98"/>
+    <line x1="200" y1="152" x2="262" y2="130"/>
+  </g>
+  <circle cx="200" cy="320" r="78" fill="#1B4569" stroke="#FBFBF6" stroke-width="20"/>
+  <path d="M200 242 A78 78 0 0 1 200 398 Z" fill="#FBFBF6"/>
+  <path d="M128 98 L137 125 L164 134 L137 143 L128 170 L119 143 L92 134 L119 125 Z" fill="#FFCF5A"/>
+</svg>
