@@ -89,6 +89,13 @@ tr.dark td:first-child{color:var(--good)}
 .leg ul{margin:0;padding-left:18px;color:var(--mute)}.leg li{margin-bottom:4px}.leg li b{color:var(--ink);font-weight:600}
 .sk{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:14px;color:var(--mute)}.sk b{color:var(--ink)}.sk input{flex:1;accent-color:var(--sky)}
 .skp{max-width:620px;background-image:none;padding:4px}
+/* Rotlicht: nur roter Kanal, gedimmt, helle Flächen umgekehrt, für die Dunkeladaption */
+html.red{background:#000}
+html.red body{filter:brightness(.62)}
+html.red body::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode:multiply;pointer-events:none;z-index:99}
+html.red .paper{filter:invert(1) hue-rotate(180deg)}
+html.red #gen svg{filter:invert(1)}
+#red[aria-pressed="true"]{outline:2px solid #ff3b30}
 #gen{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}
 #gen div{background:var(--pan);display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:10px;padding:8px 12px;align-items:center}
 #gen svg{grid-row:span 3;width:44px;height:38px;background:var(--paper);border-radius:4px}
@@ -111,6 +118,7 @@ footer{padding:24px 0 40px;color:var(--mute);font-size:14px}footer a{color:var(-
     <button type="button" id="geo">Mein Standort</button>
     <select id="model" aria-label="Wettermodell"></select>
     <button type="button" class="pri" id="reload">Aktualisieren</button>
+    <button type="button" id="red" aria-pressed="false">Rotlicht</button>
   </form>
   <div id="hits"></div>
   <div id="msg" role="status"></div>
@@ -403,7 +411,7 @@ function demoData(){
     const vals={temperature_2m:T,dew_point_2m:Td,relative_humidity_2m:Math.min(100,100*Math.exp(17.62*Td/(243.12+Td))/Math.exp(17.62*T/(243.12+T))),pressure_msl:1009+i*0.22,cloud_cover_low:low,cloud_cover_mid:mid,cloud_cover_high:high,cloud_cover:Math.min(100,100*(1-(1-low/100)*(1-mid/100)*(1-high/100))),visibility:pr?6000:24000,precipitation:pr,precipitation_probability:pr?70:5,weather_code:pr?(i<8?61:51):low>85?3:low>40?2:high>30?1:0,wind_speed_10m:Math.max(0,ws),wind_direction_10m:250+i*1.5,wind_gusts_10m:Math.max(0,ws*1.7),cape:0,freezing_level_height:900-i*8,wind_speed_250hPa:70+i*1.2};
     const Z={1000:110,925:760,850:1460,700:3010,600:4200,500:5570,400:7190,300:9160,250:10360,200:11790};
     const C0={1000:low*0.5,925:low,850:low*0.8,700:mid,600:mid*0.9,500:mid*0.4,400:high*0.3,300:high,250:high,200:high*0.6};
-    LV.forEach(p=>{vals[`cloud_cover_${p}hPa`]=Math.min(100,C0[p]);vals[`temperature_${p}hPa`]=T-6.5*Z[p]/1000;vals[`geopotential_height_${p}hPa`]=Z[p]});
+    LV.forEach(p=>{vals[`cloud_cover_${p}hPa`]=Math.min(100,C0[p]);vals[`temperature_${p}hPa`]=T-6.5*Z[p]/1000;vals[`geopotential_height_${p}hPa`]=Z[p];vals[`relative_humidity_${p}hPa`]=Math.min(100,35+0.65*C0[p]);vals[`wind_speed_${p}hPa`]=ws+Z[p]/220;vals[`wind_direction_${p}hPa`]=230+Z[p]/600});vals.surface_pressure=vals.pressure_msl-4;
     h.time.push(t);ALL.forEach(v=>h[v].push(Math.round(vals[v]*10)/10));
   }
   return{latitude:loc.lat,longitude:loc.lon,timezone:'Europe/Berlin',elevation:34,hourly:h};
@@ -635,6 +643,10 @@ function renderNight(R,now){
 $('model').innerHTML=MODELS.map(([v,l])=>`<option value="${v}"${v===model?' selected':''}>${l}</option>`).join('');
 $('model').addEventListener('change',e=>{model=e.target.value;store.set('model',model);load()});
 $('reload').addEventListener('click',load);
+const setRed=on=>{document.documentElement.classList.toggle('red',on);$('red').setAttribute('aria-pressed',String(on));$('red').textContent=on?'Rotlicht aus':'Rotlicht';
+  document.querySelector('meta[name=theme-color]').content=on?'#000000':'#0c1722';store.set('red',on)};
+setRed(store.get('red')===true);
+$('red').addEventListener('click',()=>setRed(!document.documentElement.classList.contains('red')));
 $('sf').addEventListener('submit',async e=>{
   e.preventDefault();const q=$('q').value.trim();if(!q)return;$('hits').innerHTML='';
   try{const j=await fetchJSON('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:6,language:'de',format:'json'}));
