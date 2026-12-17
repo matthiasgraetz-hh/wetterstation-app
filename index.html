@@ -105,6 +105,13 @@ html.red #gen svg{filter:invert(1)}
 .nn .st{display:flex;align-items:center;gap:6px;margin:8px 0 6px;font-size:12px;color:var(--mute)}
 .nn .cells{flex:1;display:flex;gap:2px}.nn .cells i{flex:1;height:18px;border-radius:2px;background:#1a2a39}
 .nn .ni{font-size:13px;color:var(--mute)}.nn .ni b{color:var(--ink);font-weight:600}
+[hidden]{display:none!important}
+.rad{position:relative;max-width:560px;aspect-ratio:1;border-radius:6px;overflow:hidden;background:#1a2a39;border:1px solid var(--line)}
+.rad img,.rad svg{position:absolute;inset:0;width:100%;height:100%}
+#radplay{min-width:44px;padding:6px 10px}
+.rleg{display:flex;flex-wrap:wrap;gap:2px;max-width:560px;font-size:11px;color:var(--mute);align-items:center}
+.rleg i{display:inline-block;width:18px;height:10px;border-radius:2px;vertical-align:middle}
+.rleg span{margin-right:6px}
 #gen{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}
 #gen div{background:var(--pan);display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:10px;padding:8px 12px;align-items:center}
 #gen svg{grid-row:span 3;width:44px;height:38px;background:var(--paper);border-radius:4px}
@@ -139,6 +146,16 @@ footer{padding:24px 0 40px;color:var(--mute);font-size:14px}footer a{color:var(-
       <div class="paper"><svg id="sm" viewBox="40 26 200 164" role="img" aria-label="Stationsmodell"></svg><p id="smcap"></p></div>
       <div><p class="ww" id="wwtxt"></p><div class="gen" id="gen"></div><div class="vals" id="vals"></div></div>
     </div>
+  </section>
+
+  <section>
+    <h2>Regenradar</h2>
+    <p class="sub">Niederschlagsradar des DWD (1 km, alle 5 Minuten): die letzte Stunde gemessen, danach die DWD-Kurzfristvorhersage für 2 Stunden. Ausschnitt ±150 km, Ringe bei 50 und 100 km.</p>
+    <div class="rad" id="radbox"><img id="radbase" alt=""><img id="radimg" alt="Regenradar"><svg viewBox="0 0 600 600" aria-hidden="true"><g fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="6 6"><circle cx="300" cy="300" r="100"/><circle cx="300" cy="300" r="200"/></g><circle cx="300" cy="300" r="7" fill="none" stroke="#ff7a59" stroke-width="3"/><circle cx="300" cy="300" r="2.5" fill="#ff7a59"/><text x="306" y="194" fill="#ffffff" fill-opacity=".7" font-size="18">50 km</text><text x="306" y="94" fill="#ffffff" fill-opacity=".7" font-size="18">100 km</text></svg></div>
+    <div class="sk" id="radctl"><button type="button" id="radplay" aria-label="Abspielen">▶</button><input type="range" id="radr" min="0" max="0" value="0" aria-label="Zeitpunkt"><b id="radl"></b></div>
+    <div class="rleg" id="rleg"></div>
+    <p class="sub" style="margin:6px 0 0;font-size:13px">„Messung“ = Radarbild, „+ min“ = Vorhersage des DWD ab der letzten Messung.</p>
+    <p class="sub" id="radnote" style="margin-top:8px"></p>
   </section>
 
   <section>
@@ -200,7 +217,7 @@ footer{padding:24px 0 40px;color:var(--mute);font-size:14px}footer a{color:var(-
 </main>
 
 <footer><div class="wrap">
-  Modelldaten: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), Modell je nach Auswahl. Wolkensymbole: <a href="https://github.com/OGCMetOceanDWG/WorldWeatherSymbols">OGC MetOcean DWG World Weather Symbols</a> (CC BY 4.0), aus der Schriftart von <a href="https://github.com/Unidata/MetPy">MetPy</a> in SVG-Pfade umgewandelt. Sonne und Mond werden im Browser berechnet (Genauigkeit wenige Minuten). Alle Werte sind Modellprognosen, keine Messungen.
+  Modelldaten: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), Modell je nach Auswahl. Regenradar: Datenbasis <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>, Kartendienst maps.dwd.de. Wolkensymbole: <a href="https://github.com/OGCMetOceanDWG/WorldWeatherSymbols">OGC MetOcean DWG World Weather Symbols</a> (CC BY 4.0), aus der Schriftart von <a href="https://github.com/Unidata/MetPy">MetPy</a> in SVG-Pfade umgewandelt. Sonne und Mond werden im Browser berechnet (Genauigkeit wenige Minuten). Alle Werte sind Modellprognosen, keine Messungen.
 </div></footer>
 
 <script>
@@ -431,7 +448,47 @@ function demoData(){
 window.wsDemo=demoData;
 
 let last=null;
+/* ---------- Regenradar (DWD WMS) ---------- */
+const DWD='https://maps.dwd.de/geoserver/dwd/';
+let radFrames=[],radRef=0,radTimer=null;
+function radBox(){const R6=6378137,x=R6*loc.lon*Math.PI/180,y=R6*Math.log(Math.tan(Math.PI/4+loc.lat*Math.PI/360)),h=150000/Math.cos(loc.lat*Math.PI/180);return [x-h,y-h,x+h,y+h].map(v=>v.toFixed(0)).join(',')}
+const radURL=(layers,extra)=>DWD+'wms?'+new URLSearchParams({service:'WMS',version:'1.1.1',request:'GetMap',layers,styles:'',srs:'EPSG:3857',bbox:radBox(),width:600,height:600,format:'image/png',...extra});
+function radShow(k){
+  const f=radFrames[k];if(!f)return;$('radr').value=String(k);$('radimg').src=f.url;
+  const d=Math.round((f.t-radRef)/6e4);
+  $('radl').textContent=`${hm(new Date(f.t))} Uhr · `+(d<=0?'Messung':`+${d} min`);$('radl').title=d<=0?'gemessen':'Vorhersage';
+}
+function radStop(){clearInterval(radTimer);radTimer=null;$('radplay').textContent='▶';$('radplay').setAttribute('aria-label','Abspielen')}
+async function loadRadar(){
+  radStop();
+  const inDE=loc.lat>45.5&&loc.lat<56.5&&loc.lon>2.5&&loc.lon<17.5;
+  $('radbox').hidden=$('radctl').hidden=$('rleg').hidden=!inDE;
+  if(!inDE){$('radnote').textContent='Das DWD-Radar deckt nur Deutschland und die angrenzenden Gebiete ab.';return}
+  $('radbase').src=radURL('Laender,Gewaesser',{styles:'Laender_weiß,fluesse',bgcolor:'0x1A2A39'});
+  $('rleg').innerHTML='<span>mm/h</span>'+[['#33ffff','0,1'],['#1acc9a','0,2'],['#019934','0,4'],['#4db31b','1'],['#99cc01','2'],['#cce601','3'],['#ffff01','5'],['#ffc401','7,5'],['#ff8901','10'],['#ff4501','15'],['#fe0000','30'],['#e5004c','45'],['#cc0098','75'],['#6600cb','100'],['#0000fe','150']].map(([c,v])=>`<span><i style="background:${c}"></i> ${v}</span>`).join('');
+  try{
+    const r=await fetch(DWD+'Niederschlagsradar/ows?service=WMS&version=1.3.0&request=GetCapabilities');if(!r.ok)throw new Error('HTTP '+r.status);
+    const x=await r.text(),ref=x.match(/name="REFERENCE_TIME" default="([^"]+)"/),dim=x.match(/<Dimension name="time"[^>]*>[^<]*\/([^\/<]+)\/PT5M/);
+    if(!ref)throw new Error('keine Zeitangabe');
+    radRef=Date.parse(ref[1]);const end=dim?Date.parse(dim[1]):radRef+2*36e5;
+    radFrames=[];for(let t=radRef-60*6e4;t<=radRef;t+=10*6e4)radFrames.push(t);for(let t=radRef+15*6e4;t<=end;t+=15*6e4)radFrames.push(t);
+    radFrames=radFrames.map(t=>({t,url:radURL('Niederschlagsradar',{transparent:'true',time:new Date(t).toISOString()})}));
+    radFrames.forEach(f=>{const im=new Image();im.src=f.url});
+    $('radr').max=String(radFrames.length-1);radShow(radFrames.findIndex(f=>f.t===radRef));
+    $('radnote').textContent='';
+  }catch(e){
+    radFrames=[{t:Date.now(),url:radURL('Niederschlagsradar',{transparent:'true'})}];radRef=Date.now();$('radr').max='0';$('radimg').src=radFrames[0].url;$('radl').textContent='aktuell';
+    $('radnote').textContent='Zeitreihe des DWD nicht erreichbar ('+e.message+'). Gezeigt wird, was der Dienst als aktuell liefert.';
+  }
+}
+$('radimg').addEventListener('error',()=>{$('radnote').textContent='Das Radarbild des DWD konnte nicht geladen werden. Ohne Internetverbindung oder in der Claude-Vorschau ist der Dienst nicht erreichbar.'});
+$('radr').addEventListener('input',e=>{radStop();radShow(+e.target.value)});
+$('radplay').addEventListener('click',()=>{if(radTimer){radStop();return}if(radFrames.length<2)return;
+  $('radplay').textContent='❚❚';$('radplay').setAttribute('aria-label','Anhalten');let k=+$('radr').value;let hold=0;
+  radTimer=setInterval(()=>{if(hold>0){hold--;return}k=(k+1)%radFrames.length;radShow(k);if(k===radFrames.length-1)hold=3},650)});
+
 async function load(){
+  loadRadar();
   $('stand').textContent='Lade Daten …';
   try{const j=await fetchJSON(apiURL());render(j,false);setMsg('')}
   catch(e){render(demoData(),true);setMsg(/limit/i.test(e.message)?'Open-Meteo hat das Tageslimit für diese Internetverbindung erreicht. Angezeigt werden Demo-Daten. Morgen geht es wieder, über ein anderes Netz (z. B. Mobilfunk statt WLAN) oft sofort.'
